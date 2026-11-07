@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Trade Lens</title>
+    <link rel="stylesheet" href="src/popup.css" />
+    <!-- Shared settings API first (globalThis.TL), then the popup module. No inline scripts (MV3 CSP). -->
+    <script src="src/defaults.js"></script>
+    <script src="src/sites.js"></script>
+    <script type="module" src="src/popup.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <img class="logo" src="icons/icon32.png" width="20" height="20" alt="" />
+      <h1>Trade Lens</h1>
+      <label class="switch" title="Turn Trade Lens on or off">
+        <input type="checkbox" id="enabled" role="switch" aria-label="Enable Trade Lens" />
+        <span class="switch-track" aria-hidden="true"></span>
+      </label>
+    </header>
+
+    <!-- Live status of the active tab (filled by popup.js from the content script's tl:status reply). -->
+    <section class="card status" aria-label="This tab" aria-live="polite">
+      <p class="status-pair" id="pair" hidden>
+        <span id="pair-text"></span>
+        <span class="pair-target" id="pair-target-wrap" hidden
+          ><span class="arrow" aria-hidden="true">→</span> <span id="pair-target"></span
+        ></span>
+      </p>
+      <p class="status-line">
+        <span class="dot" id="status-dot" data-tone="off" aria-hidden="true"></span>
+        <span id="status-text">Checking this tab…</span>
+      </p>
+      <p class="status-detail" id="status-detail" hidden></p>
+      <button type="button" class="btn" id="show-btn" hidden>Show Pro chart</button>
+    </section>
+
+    <!-- Disabled as a whole while the master switch is off. -->
+    <fieldset class="controls" id="controls">
+      <section class="group" aria-labelledby="chart-heading">
+        <h2 id="chart-heading">Chart</h2>
+        <div class="segmented" role="radiogroup" aria-label="Chart type">
+          <label title="The full chart: toolbar, drawing tools, indicators, depth and panels, on public market data">
+            <input type="radio" name="mode" value="pro" />
+            <span><b>Pro</b><small>Full chart with tools</small></span>
+          </label>
+          <label title="An embedded widget chart of the same market">
+            <input type="radio" name="mode" value="widget" />
+            <span><b>Advanced</b><small>Widget chart</small></span>
+          </label>
+          <label title="A light built-in chart from the public market API: last-traded-price candles, volume and mark price">
+            <input type="radio" name="mode" value="native" />
+            <span><b>Native</b><small>LTP + mark price</small></span>
+          </label>
+        </div>
+
+        <div class="row-2">
+          <label class="field" id="interval-field">
+            <span>Interval</span>
+            <select id="interval"></select>
+          </label>
+          <label class="field">
+            <span>Theme</span>
+            <select id="theme">
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Spot pages show</span>
+          <select id="spotTarget">
+            <option value="spot">Spot market</option>
+            <option value="linear">Perpetual</option>
+          </select>
+        </label>
+
+        <label class="check" id="mark-row">
+          <input type="checkbox" id="showMark" /> Mark-price line (perpetuals)
+        </label>
+
+        <label class="check" title="The Pro theme's colours, font and panel style on the whole trading page. The site's features stay as they are.">
+          <input type="checkbox" id="proTheme" /> Pro theme for the whole page
+        </label>
+      </section>
+    </fieldset>
+
+    <p class="error" id="error" role="alert" hidden></p>
+    <footer>Market data: public market API · Open-source chart libraries (see README)</footer>
+  </body>
+</html>

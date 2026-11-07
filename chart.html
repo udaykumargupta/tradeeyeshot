@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trade Lens chart</title>
+    <link rel="stylesheet" href="src/chart.css" />
+    <script src="src/defaults.js"></script>
+    <script src="vendor/chart-light.min.js"></script>
+    <script type="module" src="src/chart.js"></script>
+  </head>
+  <body>
+    <header id="bar">
+      <span class="badge" aria-hidden="true">LENS</span>
+      <span id="sym" class="sym"></span>
+      <span id="kind" class="kind"></span>
+      <span id="note" class="note" hidden></span>
+      <div id="intervals" class="intervals" role="group" aria-label="Interval" hidden></div>
+      <div class="spacer"></div>
+      <div id="modes" class="seg" role="group" aria-label="Chart type">
+        <button type="button" data-mode="widget" title="Widget chart of the same market">Advanced</button>
+        <button type="button" data-mode="native" title="Built-in candles, last price and mark price">Native</button>
+      </div>
+      <button type="button" id="original" class="btn" title="Show the site's own chart">Original</button>
+    </header>
+    <main id="area">
+      <div id="stage"></div>
+      <div id="legend" class="legend" hidden></div>
+      <div id="state" class="state" role="status" aria-live="polite" hidden></div>
+    </main>
+  </body>
+</html>
