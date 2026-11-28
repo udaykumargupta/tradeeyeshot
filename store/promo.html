@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Trade Lens promo</title>
+    <!-- Source of the store's promo images (tools/store-shots.mjs screenshots it at 440×280 and 1400×560). -->
+    <style>
+      @font-face {
+        font-family: 'Promo Inter';
+        font-weight: 600;
+        src: url('../vendor/fonts/inter-latin-600-normal.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Promo Inter';
+        font-weight: 400;
+        src: url('../vendor/fonts/inter-latin-400-normal.woff2') format('woff2');
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6vh;
+        background: radial-gradient(120% 140% at 85% 110%, rgba(255, 156, 46, 0.22), transparent 55%),
+          linear-gradient(135deg, #101014 0%, #17181e 100%);
+        color: #fff;
+        font-family: 'Promo Inter', -apple-system, sans-serif;
+        overflow: hidden;
+      }
+      img {
+        width: 26vh;
+        height: 26vh;
+        image-rendering: auto;
+      }
+      h1 {
+        margin: 0;
+        font-weight: 600;
+        font-size: 15vh;
+        letter-spacing: -0.02em;
+        line-height: 1;
+      }
+      p {
+        margin: 2.6vh 0 0;
+        font-weight: 400;
+        font-size: 6.2vh;
+        color: #b7bcc4;
+      }
+      b {
+        color: #ff9c2e;
+        font-weight: 600;
+      }
+      .candles {
+        position: absolute;
+        right: 4vw;
+        bottom: 0;
+        display: flex;
+        gap: 1.6vh;
+        align-items: flex-end;
+        opacity: 0.18;
+      }
+      .candles i {
+        display: block;
+        width: 2.4vh;
+        border-radius: 0.4vh;
+      }
+    </style>
+  </head>
+  <body>
+    <img src="../icons/icon128.png" alt="" />
+    <div>
+      <h1>Trade Lens</h1>
+      <p>Pro chart · <b>Depth</b> · Pro theme</p>
+    </div>
+    <div class="candles" aria-hidden="true">
+      <i style="height: 14vh; background: #20b26c"></i><i style="height: 22vh; background: #20b26c"></i><i style="height: 17vh; background: #ef454a"></i><i style="height: 30vh; background: #20b26c"></i><i style="height: 25vh; background: #ef454a"></i><i style="height: 38vh; background: #20b26c"></i>
+    </div>
+  </body>
+</html>

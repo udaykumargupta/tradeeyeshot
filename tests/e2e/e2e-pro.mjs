@@ -2906,7 +2906,7 @@ try {
   await popup.send('Page.reload', {});
   await popup.waitFor(`!!globalThis.TL && document.querySelector('input[name="mode"]:checked') && document.querySelector('input[name="mode"]:checked').value === 'pro'`, { timeout: 10000 });
   const popupText = await popup.eval(`document.body.innerText`);
-  check('popup names no exchange, site or library, and points to the credits', !ORG_WORDS.test(popupText + (await popup.eval(`[...document.querySelectorAll('[title]')].map((e) => e.title).join(' ')`))) && /see README/.test(popupText), popupText.slice(-200));
+  check('popup names no exchange, site or library, and points to the credits', !ORG_WORDS.test(popupText + (await popup.eval(`[...document.querySelectorAll('[title]')].map((e) => e.title).join(' ')`))) && /Licenses/.test(popupText), popupText.slice(-200));
   await radio('widget');
   await page.send('Page.bringToFront');
   sh = await until(page, `(() => { const s = ${SHELL}; return s.directFrame && s.hosts === 0 && s.charts.length === 0 ? s : null; })()`, 15000);

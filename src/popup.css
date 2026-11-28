@@ -437,3 +437,9 @@ footer {
   font-size: 10.5px;
   text-align: center;
 }
+footer a {
+  color: inherit;
+}
+footer a:hover {
+  color: #ff9c2e;
+}

@@ -379,11 +379,11 @@ Keep the laptop lid open during a run: a closed lid drops Chrome's debugging con
 
 ## Credits
 
-Third-party components, bundled unmodified under their licenses (their notices must stay):
+Third-party components, bundled unmodified under their licenses (their notices must stay; the popup's **Licenses** link shows them in the extension, `licenses.html`):
 
 - **KLineChart** v10.1.0, Copyright (c) 2019 lihu, [Apache License 2.0](vendor/chart-core.LICENSE) — the Pro chart
   (`vendor/chart-core.min.js`).
-- **Lightweight Charts™** v5.2.1, Copyright (c) TradingView, Inc., Apache License 2.0 (notice in the file's header) —
+- **Lightweight Charts™** v5.2.1, Copyright (c) TradingView, Inc., [Apache License 2.0](vendor/chart-light.LICENSE) ([notice](vendor/chart-light.NOTICE)) —
   the Native chart (`vendor/chart-light.min.js`).
 - **Inter**, Copyright The Inter Project Authors, [SIL Open Font License 1.1](vendor/fonts/Inter-OFL.txt) — the UI font
   (`vendor/fonts/inter-latin-{400,500,600}-normal.woff2`).
