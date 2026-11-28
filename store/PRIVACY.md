@@ -36,4 +36,4 @@ If this policy changes, the new version will be published at this address with a
 
 ## Contact
 
-Questions: [your contact email]
+Questions: please use the contact email shown on the TradeEyeShot page in the Chrome Web Store.
