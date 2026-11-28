@@ -109,7 +109,7 @@ try {
   await popup.eval(`TL.saveSettings({ enabled: true }).then(() => true)`);
   await sleep(1500);
 
-  const ours = logs.filter((l) => /TradeLens|chrome-extension:\/\//.test(l.text) && /error|warn|exception/i.test(l.type));
+  const ours = logs.filter((l) => /TradeEyeShot|chrome-extension:\/\//.test(l.text) && /error|warn|exception/i.test(l.type));
   check('no errors or warnings from the extension', ours.length === 0, ours.slice(0, 5));
 } catch (e) {
   check('run completed', false, String(e && e.stack || e));

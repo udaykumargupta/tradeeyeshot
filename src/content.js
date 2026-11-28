@@ -1,4 +1,4 @@
-// Trade Lens — content script.
+// TradeEyeShot — content script.
 //
 // Classic script, injected after src/defaults.js into the same isolated world (so it shares
 // globalThis.TL). It works out which instrument a trading site's page shows, finds the site's
@@ -12,7 +12,7 @@
   'use strict';
 
   const TL = globalThis.TL;
-  const LOG = (TL && TL.LOG_PREFIX) || '[TradeLens]';
+  const LOG = (TL && TL.LOG_PREFIX) || '[TradeEyeShot]';
   if (!TL || typeof TL.loadSettings !== 'function' || typeof TL.siteFor !== 'function') {
     console.warn(LOG, 'src/defaults.js did not load; content script disabled');
     return;

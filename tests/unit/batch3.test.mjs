@@ -2,7 +2,7 @@
 // favourites), the layout merge with the indicators' new fields (visibility, styles, precision) and the
 // hidden main series, and the emoji drawing's style / text validation. Run: node batch3.test.mjs
 const EXT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
-globalThis.TL = { LOG_PREFIX: '[TradeLens]', LAYOUTS_KEY: 'tl_kline_layouts_v1' };
+globalThis.TL = { LOG_PREFIX: '[TradeEyeShot]', LAYOUTS_KEY: 'tl_kline_layouts_v1' };
 const data = { local: {}, sync: {} };
 const area = (n) => ({
   async get(k) { await null; return k in data[n] ? { [k]: JSON.parse(JSON.stringify(data[n][k])) } : {}; },

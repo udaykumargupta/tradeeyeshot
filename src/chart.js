@@ -241,7 +241,7 @@ function updateHeaderSymbol(phase) {
   el.note.textContent = note;
   el.note.title = note;
   el.note.hidden = !note;
-  document.title = phase === 'resolved' && resolved ? `${resolved.symbol} · Trade Lens` : 'Trade Lens chart';
+  document.title = phase === 'resolved' && resolved ? `${resolved.symbol} · TradeEyeShot` : 'TradeEyeShot chart';
 }
 
 // ---------------------------------------------------------------------------

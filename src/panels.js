@@ -9,7 +9,7 @@
 import * as market from './market.js';
 
 const TL = globalThis.TL;
-const LOG = (TL && TL.LOG_PREFIX) || '[TradeLens]';
+const LOG = (TL && TL.LOG_PREFIX) || '[TradeEyeShot]';
 
 const OVERVIEW_REFRESH_MS = 5000;
 const DATA_REFRESH_MS = 60000;

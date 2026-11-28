@@ -1,4 +1,4 @@
-// Trade Lens popup: master switch, live status of the active tab, and chart settings.
+// TradeEyeShot popup: master switch, live status of the active tab, and chart settings.
 //
 // Settings are read/written only through the shared TL API (src/defaults.js, loaded first as a
 // classic script). The tab status comes from the content script via chrome.tabs.sendMessage
@@ -266,7 +266,7 @@ function renderNoPage(tab) {
   if (TL.siteForUrl(url)) {
     const loading = tab.status === 'loading';
     renderCard({
-      text: loading ? 'Page is loading…' : 'Reload this tab to activate Trade Lens',
+      text: loading ? 'Page is loading…' : 'Reload this tab to activate TradeEyeShot',
       tone: loading ? 'pending' : 'off',
       detail: loading ? '' : 'Tabs opened before the extension was installed or updated need a reload.',
     });

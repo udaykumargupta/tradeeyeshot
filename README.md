@@ -1,4 +1,4 @@
-# Trade Lens
+# TradeEyeShot
 
 A Chrome extension for crypto trading sites. It lays a full-featured chart over a trading page's own chart (the same
 asset, on public market data) and can restyle the page and its order book in a clean dark "Pro" theme. Turn it off and
@@ -374,7 +374,7 @@ page's main thread, tabs, outages, memory) are in `tests/perf/stress.mjs`; resul
 are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 The live tests need Chrome for Testing in `~/Applications` (or `TL_CHROME=/path/to/chrome`) and load the real extension
-in a throwaway profile; they write screenshots and profiles under `$TMPDIR/trade-lens-tests` (`TL_WORK` overrides).
+in a throwaway profile; they write screenshots and profiles under `$TMPDIR/tradeeyeshot-tests` (`TL_WORK` overrides).
 Keep the laptop lid open during a run: a closed lid drops Chrome's debugging connection.
 
 ## Credits
@@ -389,7 +389,7 @@ Third-party components, bundled unmodified under their licenses (their notices m
   (`vendor/fonts/inter-latin-{400,500,600}-normal.woff2`).
 - The Advanced view embeds a free public chart widget, shown with its own branding.
 
-Trade Lens is an independent project, not affiliated with any exchange, trading site or library author.
+TradeEyeShot is an independent project, not affiliated with any exchange, trading site or library author.
 
 ## Troubleshooting
 
@@ -407,6 +407,6 @@ Trade Lens is an independent project, not affiliated with any exchange, trading 
   fallback hosts automatically.
 - **Prices don't match the site.** The chart shows the USDT market. Multiplier contracts are priced per 1000 (etc.), so
   check the note in the chart header or the popup.
-- **Logs:** open DevTools on the trading page (`Cmd+Opt+J` / `Ctrl+Shift+J`) and filter the console by `[TradeLens]`
+- **Logs:** open DevTools on the trading page (`Cmd+Opt+J` / `Ctrl+Shift+J`) and filter the console by `[TradeEyeShot]`
   (switch on **Verbose** to see the Pro chart's data feed details). Logs from the chart frames show there too. To debug
   the popup, right-click the toolbar icon and choose **Inspect popup**.

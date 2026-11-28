@@ -111,7 +111,7 @@ try {
   await click('standard');
   await sleep(800);
 
-  const ours = logs.filter((l) => /TradeLens|chrome-extension:\/\//.test(l.text) && /error|exception/i.test(l.type));
+  const ours = logs.filter((l) => /TradeEyeShot|chrome-extension:\/\//.test(l.text) && /error|exception/i.test(l.type));
   check('no errors from the extension', ours.length === 0, ours.slice(0, 5));
 } catch (e) {
   check('run completed', false, String((e && e.stack) || e));

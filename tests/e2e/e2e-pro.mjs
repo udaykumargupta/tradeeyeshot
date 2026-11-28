@@ -14,7 +14,7 @@ import { futuresPage, REST_URL_RE, API_URL_RE, API_BLOCK_PATTERNS, CHART_EXCHANG
 import { launch, newPage, session, sleep, extensionId, OUT, EXT } from './cdp.mjs';
 
 // Profiles, screenshots and downloads (git-ignored). TL_WORK overrides.
-const SCRATCH = process.env.TL_WORK || join(tmpdir(), 'trade-lens-tests');
+const SCRATCH = process.env.TL_WORK || join(tmpdir(), 'tradeeyeshot-tests');
 const PORT = Number(process.env.TL_PORT || 9474);
 const PROFILES = process.env.TL_PROFILES || `${SCRATCH}/build/kline/profiles`;
 const DOWNLOADS = `${SCRATCH}/build/kline/out/downloads`;
@@ -240,11 +240,11 @@ browser.on((msg) => {
     url = msg.params.entry.url || '';
   } else return;
   if (/rate limit \(retCode/.test(String(text))) rateLimited.push({ t: Date.now(), section, text: String(text).slice(0, 160) });
-  if (/\[TradeLens\]/.test(String(text)) && type !== 'debug') trace.push([Date.now() - T0, section, `${type} ${String(text).slice(0, 200)}`]);
+  if (/\[TradeEyeShot\]/.test(String(text)) && type !== 'debug') trace.push([Date.now() - T0, section, `${type} ${String(text).slice(0, 200)}`]);
   if (!/error|warn|exception|assert/.test(type)) return;
   const entry = { section, type, text: String(text).slice(0, 500), url: url.slice(0, 300), ours: false, why: '' };
   logs.push(entry);
-  if (/\[TradeLens\]/.test(entry.text)) [entry.ours, entry.why] = [true, 'log prefix'];
+  if (/\[TradeEyeShot\]/.test(entry.text)) [entry.ours, entry.why] = [true, 'log prefix'];
   else if (si.ext) [entry.ours, entry.why] = [true, 'extension frame/page'];
   else if (/chrome-extension:\/\//.test(url) || /chrome-extension:\/\//.test(entry.text)) [entry.ours, entry.why] = [true, 'extension url'];
   else if (API_URL_RE.test(url + entry.text)) [entry.ours, entry.why] = [true, 'market data url'];
@@ -418,9 +418,9 @@ try {
   extId = await extensionId(browser);
   {
     const ei = await openPage('chrome://extensions-internals');
-    const txt = await until(ei, `document.body && document.body.innerText.includes('Trade Lens') ? document.body.innerText : null`, 10000);
+    const txt = await until(ei, `document.body && document.body.innerText.includes('TradeEyeShot') ? document.body.innerText : null`, 10000);
     let ext = null;
-    try { ext = JSON.parse(txt.slice(txt.indexOf('['))).find((e) => e.name === 'Trade Lens'); } catch {}
+    try { ext = JSON.parse(txt.slice(txt.indexOf('['))).find((e) => e.name === 'TradeEyeShot'); } catch {}
     check('real extension folder loads with no manifest errors or install warnings, version 1.2.0', ext && ext.id === extId && ext.version === '1.2.0' && !(ext.manifest_errors || []).length && !(ext.install_warnings || []).length, ext && { id: ext.id, version: ext.version, path: ext.path, manifest_errors: ext.manifest_errors, install_warnings: ext.install_warnings });
     await closePage(ei);
   }
@@ -3111,8 +3111,8 @@ try {
   st = await status();
   check('… status note "Pro chart unavailable on this page — showing the widget chart"', st && /Pro chart unavailable on this page — showing the widget chart/.test(st.note || ''), st);
   await sleep(1500);
-  const fbWarn = logs.slice(fbStart).filter((l) => /\[TradeLens\]/.test(l.text) && /warn/.test(l.type));
-  check('… exactly one [TradeLens] warning', fbWarn.length === 1, fbWarn.map((l) => l.text));
+  const fbWarn = logs.slice(fbStart).filter((l) => /\[TradeEyeShot\]/.test(l.text) && /warn/.test(l.type));
+  check('… exactly one [TradeEyeShot] warning', fbWarn.length === 1, fbWarn.map((l) => l.text));
   for (const l of logs.slice(fbStart)) if (l.ours && fbWarn.includes(l)) l.expected = true;
   holdPro = false;
   await closePage(p7);

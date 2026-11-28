@@ -6,7 +6,7 @@
   TL.STORAGE_KEY = 'tl_settings';
   TL.INSTRUMENTS_KEY = 'tl_instruments_v1';
   TL.INSTRUMENTS_TTL_MS = 6 * 60 * 60 * 1000;
-  TL.LOG_PREFIX = '[TradeLens]';
+  TL.LOG_PREFIX = '[TradeEyeShot]';
   // Pro mode (chrome.storage.local): per-symbol chart layouts — drawings, indicators, scale mode
   // ({ 'linear:SOLUSDT': { ts, data } }, see src/store.js).
   TL.LAYOUTS_KEY = 'tl_kline_layouts_v1';

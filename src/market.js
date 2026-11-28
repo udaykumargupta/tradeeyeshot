@@ -18,7 +18,7 @@ export const KLINE_MAX_LIMIT = 1000;
 const MISS_REFRESH_AGE_MS = 10 * 60 * 1000;
 
 const TL = globalThis.TL;
-const LOG = (TL && TL.LOG_PREFIX) || '[TradeLens]';
+const LOG = (TL && TL.LOG_PREFIX) || '[TradeEyeShot]';
 
 let preferredRestHost = 0; // index into REST_HOSTS of the last host that answered
 

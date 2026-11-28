@@ -44,7 +44,7 @@ import { orderPosition, simplifyIndices, downsample } from './draw-geom.js';
 import { layoutLabels, solidColor, textOn, countdownText, serverOffset } from './axis.js';
 
 const TL = globalThis.TL;
-const LOG = (TL && TL.LOG_PREFIX) || '[TradeLens]';
+const LOG = (TL && TL.LOG_PREFIX) || '[TradeEyeShot]';
 const KC = globalThis.klinecharts;
 
 // ── Constants ────────────────────────────────────────────────────────────────────────────────
@@ -5502,7 +5502,7 @@ async function start() {
   cs = await loadChartSettings();
   view = viewOf(settings);
   ui.root.setAttribute('data-theme', view.theme);
-  document.title = `${market.symbol} · Trade Lens`;
+  document.title = `${market.symbol} · TradeEyeShot`;
 
   // Layouts of version 1.1's widget-library chart can't be used any more.
   chrome.storage.local.remove([...TL.OBSOLETE_LOCAL_KEYS]).catch(() => {});

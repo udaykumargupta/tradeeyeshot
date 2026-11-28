@@ -1,4 +1,4 @@
-// Trade Lens — per-symbol chart layouts of the "pro" mode (ES module, used by src/kline.js).
+// TradeEyeShot — per-symbol chart layouts of the "pro" mode (ES module, used by src/kline.js).
 //
 // A layout is what the user built on one market: drawings, added indicators and the price
 // scale mode. Layouts live in chrome.storage.local under TL.LAYOUTS_KEY as

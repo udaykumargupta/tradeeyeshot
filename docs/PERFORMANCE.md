@@ -11,7 +11,7 @@ cd tests/perf && node stress.mjs                    # all sections (~35 min)
 cd tests/perf && node stress.mjs live chart scale   # some of them; TL_QUICK=1 for shorter phases
 ```
 
-Results are written to `$TMPDIR/trade-lens-tests/e2e/out/stress-results.json`.
+Results are written to `$TMPDIR/tradeeyeshot-tests/e2e/out/stress-results.json`.
 
 ## Live lag (real market data, BTCUSDT perpetual)
 

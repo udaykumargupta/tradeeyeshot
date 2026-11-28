@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Trade Lens",
+  "name": "TradeEyeShot",
   "version": "1.2.0",
-  "description": "Trade Lens: a pro chart with drawing tools, a depth view and a pro theme for crypto trading pages.",
+  "description": "TradeEyeShot: a pro chart with drawing tools, a depth view and a pro theme for crypto trading pages.",
   "permissions": [
     "storage",
     "activeTab"
@@ -12,7 +12,7 @@
     "https://api.bytick.com/*"
   ],
   "action": {
-    "default_title": "Trade Lens",
+    "default_title": "TradeEyeShot",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",

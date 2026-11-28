@@ -1,7 +1,7 @@
 // Unit tests of src/goto.js (Go to: date / time parsing, zoned times, the target bar, the load plan and
 // where the chart scrolls) and of feed.barsAfter / fetchBars' `start` (stubbed fetch). Run: node goto.test.mjs
 const EXT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
-globalThis.TL = { LOG_PREFIX: '[TradeLens]', INSTRUMENTS_KEY: 'tl_instruments_v1', INSTRUMENTS_TTL_MS: 6 * 3600e3 };
+globalThis.TL = { LOG_PREFIX: '[TradeEyeShot]', INSTRUMENTS_KEY: 'tl_instruments_v1', INSTRUMENTS_TTL_MS: 6 * 3600e3 };
 const G = await import(`${EXT}/src/goto.js`);
 const results = [];
 const check = (name, ok, ev) => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ev !== undefined ? '  — ' + JSON.stringify(ev).slice(0, 300) : ''}`); };

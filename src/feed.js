@@ -1,4 +1,4 @@
-// Trade Lens — live bar feed for the "pro" chart mode (ES module, used by src/kline.js in
+// TradeEyeShot — live bar feed for the "pro" chart mode (ES module, used by src/kline.js in
 // the extension's own pro.html page).
 //
 // It answers the chart's two needs from the public market REST/WebSocket API (URLs built in
@@ -24,7 +24,7 @@ import {
 } from './market.js';
 
 const TL = globalThis.TL;
-const LOG = (TL && TL.LOG_PREFIX) || '[TradeLens]';
+const LOG = (TL && TL.LOG_PREFIX) || '[TradeEyeShot]';
 
 // Request limits
 const MAX_COUNT_BACK = 5000;

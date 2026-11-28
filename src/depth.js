@@ -9,7 +9,7 @@
 import { MarketStream } from './market.js';
 
 const TL = globalThis.TL || {};
-const LOG = TL.LOG_PREFIX || '[TradeLens]';
+const LOG = TL.LOG_PREFIX || '[TradeEyeShot]';
 export const DEPTH = 200; // levels a side (the data source offers 200 on linear and spot)
 
 // ── Arithmetic ──────────────────────────────────────────────────────────────────────────────────

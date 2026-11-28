@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 // Throwaway profiles, screenshots and downloads: outside the extension folder (Chrome loads that
 // folder as the extension). TL_WORK overrides.
-const SCRATCH = process.env.TL_WORK || join(tmpdir(), 'trade-lens-tests');
+const SCRATCH = process.env.TL_WORK || join(tmpdir(), 'tradeeyeshot-tests');
 // The scratchpad copy (cft/) lost files to /tmp cleaning on Nov 7 2026 and crashes at start; the one in
 // ~/Applications is the same version (156.0.8078.80). TL_CHROME overrides.
 export const CHROME = process.env.TL_CHROME || `${process.env.HOME}/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`;
@@ -191,7 +191,7 @@ export async function session(browser, targetId) {
     contexts,
     send: (m, p, opts) => browser.send(m, p, sessionId, opts),
     // Id of the isolated world named `name` (the extension's name) in the top frame, or null.
-    isoContext(name = 'Trade Lens') {
+    isoContext(name = 'TradeEyeShot') {
       for (const c of contexts.values()) {
         const a = c.auxData || {};
         if (c.name === name && a.type === 'isolated' && a.frameId === targetId) return c.id;
@@ -284,7 +284,7 @@ export async function chartFrame(browser, { timeout = 20000 } = {}) {
 }
 
 // Id of the unpacked extension (from chrome://extensions-internals).
-export async function extensionId(browser, name = 'Trade Lens') {
+export async function extensionId(browser, name = 'TradeEyeShot') {
   const { targetId } = await browser.send('Target.createTarget', { url: 'chrome://extensions-internals' });
   const s = await session(browser, targetId);
   await s.send('Runtime.enable');

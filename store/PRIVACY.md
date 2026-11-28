@@ -1,13 +1,13 @@
-# Trade Lens — privacy policy
+# TradeEyeShot — privacy policy
 
 *Last updated: 28 November 2026*
 
-Trade Lens is a browser extension that shows a trading chart and an optional theme on supported crypto trading
+TradeEyeShot is a browser extension that shows a trading chart and an optional theme on supported crypto trading
 web pages.
 
-## What Trade Lens collects
+## What TradeEyeShot collects
 
-Nothing. Trade Lens has no account, no sign-in, no analytics and no server of its own. It does not collect,
+Nothing. TradeEyeShot has no account, no sign-in, no analytics and no server of its own. It does not collect,
 store remotely, sell or share any personal data.
 
 ## What stays in your browser
@@ -15,7 +15,7 @@ store remotely, sell or share any personal data.
 - Your settings, your chart drawings, indicators and layouts, and a cached list of tradable instruments are
   saved in your browser's extension storage. Chrome may sync the settings across your own signed-in browsers.
   You can remove all of it by uninstalling the extension.
-- On supported trading pages, Trade Lens reads the page address and title (to know which market the page
+- On supported trading pages, TradeEyeShot reads the page address and title (to know which market the page
   shows), the position of the page's chart, the page's styles and its visible order book (for the optional
   theme). It does not read balances, orders, positions or any account information, and it never places trades
   or clicks anything on the page.

@@ -1,4 +1,4 @@
-// node stress.mjs [section …] — lag, load and stress tests of Trade Lens in Chrome for Testing with the
+// node stress.mjs [section …] — lag, load and stress tests of TradeEyeShot in Chrome for Testing with the
 // real extension. Sections (default: all): live chart depth theme tabs reconnect soak.
 //
 //   live       real feed: how late messages arrive (vs the server's clock), how long the chart takes to

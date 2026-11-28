@@ -1,4 +1,4 @@
-// Trade Lens — the trading sites it works on. Everything that addresses a particular site lives here
+// TradeEyeShot — the trading sites it works on. Everything that addresses a particular site lives here
 // (plus manifest.json's site list, which Chrome needs to know where to run): which hosts belong to it,
 // how to read the instrument a page shows from its address (or title), and which extras apply there.
 // To support another site, add an entry here and its hosts to manifest.json.

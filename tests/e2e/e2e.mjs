@@ -140,7 +140,7 @@ try {
   check('e2e run completed', false, String(e && e.stack || e));
   try { console.log('shot', await page.shot('zz-failure')); } catch {}
 } finally {
-  const ours = logs.filter((l) => /TradeLens|chrome-extension|exception/i.test(l.text) || l.type === 'exception');
+  const ours = logs.filter((l) => /TradeEyeShot|chrome-extension|exception/i.test(l.text) || l.type === 'exception');
   console.log('\n--- extension-related console output ---');
   for (const l of ours.slice(0, 40)) console.log(l.type, l.text);
   console.log(`\n${results.filter((r) => r.ok).length}/${results.length} checks passed`);

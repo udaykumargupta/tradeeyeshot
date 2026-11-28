@@ -1,20 +1,20 @@
-# Chrome Web Store submission — Trade Lens
+# Chrome Web Store submission — TradeEyeShot
 
 Everything the developer dashboard asks for, ready to paste. The upload is built with `sh tools/package.sh`
-(from the committed files) → `dist/trade-lens-<version>.zip`.
+(from the committed files) → `dist/tradeeyeshot-<version>.zip`.
 
 ## Store listing tab
 
-**Name:** Trade Lens
+**Name:** TradeEyeShot
 
 **Summary** (from the manifest, ≤ 132 characters):
-Trade Lens: a pro chart with drawing tools, a depth view and a pro theme for crypto trading pages.
+TradeEyeShot: a pro chart with drawing tools, a depth view and a pro theme for crypto trading pages.
 
 **Category:** Tools  **Language:** English
 
 **Description:**
 
-> Trade Lens puts a full trading chart on supported crypto trading pages, and can give the page a clean dark
+> TradeEyeShot puts a full trading chart on supported crypto trading pages, and can give the page a clean dark
 > "Pro" theme.
 >
 > PRO CHART
@@ -45,7 +45,7 @@ Trade Lens: a pro chart with drawing tools, a depth view and a pro theme for cry
 > • No account, no sign-in, no analytics. Nothing is collected or sent anywhere.
 > • Never reads your balances, orders or account, and never places trades.
 >
-> Trade Lens is an independent, unofficial project, not affiliated with any exchange or trading site. Chart
+> TradeEyeShot is an independent, unofficial project, not affiliated with any exchange or trading site. Chart
 > prices come from a public market data source and can differ slightly from the trading site's own prices.
 > Not financial advice.
 
@@ -86,7 +86,7 @@ not used for unrelated purposes, not used for creditworthiness).
 ## Notes for the reviewer (private to Google)
 
 > No account or login is needed. Open a futures page of the supported site, e.g. the BTC perpetual page, and the
-> Trade Lens chart covers the page's chart (tabs Chart / Overview / Data / Feed; views Standard / Advanced /
+> TradeEyeShot chart covers the page's chart (tabs Chart / Overview / Data / Feed; views Standard / Advanced /
 > Depth on the right). The popup (toolbar icon) has the settings and a status card. The page theme can be turned
 > off in the popup. The extension only reads public market data and never touches the user's account.
 
@@ -100,6 +100,6 @@ reviewer needs it to see the extension working.
 2. Set the publisher name and a **personal** contact email, and verify the email.
 3. Publish `store/PRIVACY.md` at a public address (e.g. a public GitHub gist, a GitHub Pages site of a small
    public repo, or Google Sites) and paste the URL in the Privacy tab.
-4. `sh tools/package.sh` → upload `dist/trade-lens-<version>.zip`.
+4. `sh tools/package.sh` → upload `dist/tradeeyeshot-<version>.zip`.
 5. Fill the tabs from this file, upload the images, choose Private or Unlisted, and submit for review.
 6. Later updates: raise `version` in `manifest.json`, commit, package, upload.

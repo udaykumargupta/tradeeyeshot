@@ -14,7 +14,7 @@
   'use strict';
 
   const TL = globalThis.TL;
-  const LOG = (TL && TL.LOG_PREFIX) || '[TradeLens]';
+  const LOG = (TL && TL.LOG_PREFIX) || '[TradeEyeShot]';
   if (!TL || !TL.lookPalette || typeof TL.loadSettings !== 'function' || TL.lookStarted) return;
   TL.lookStarted = true;
   const host = location.hostname;

@@ -203,7 +203,7 @@ try {
   check('look off: the site\'s own book again (20 px rows, 2 columns, no card, no extra button)', gone.bookStyles === 0 && gone.buy.rows.every((r) => r.h === 20) && gone.labels[2] === 'none' && !gone.tip && !gone.viewButton && !gone.side, [gone.buy.rows[0].h, gone.labels, gone.viewButton]);
   await look(true);
 
-  const ours = logs.filter((l) => /TradeLens|chrome-extension:\/\//.test(l.text) && /error|warn|exception/i.test(l.type));
+  const ours = logs.filter((l) => /TradeEyeShot|chrome-extension:\/\//.test(l.text) && /error|warn|exception/i.test(l.type));
   check('no errors or warnings from the extension', ours.length === 0, ours.slice(0, 5));
 } catch (e) {
   check('run completed', false, String((e && e.stack) || e));
