@@ -699,7 +699,7 @@ export async function getAccountRatio(symbol, period = '5min', limit = 48, { sig
 const PING_INTERVAL_MS = 20000;
 const SILENCE_LIMIT_MS = 45000; // no frames (not even pong) for this long => reconnect
 const BACKOFF_MIN_MS = 1000;
-const BACKOFF_MAX_MS = 30000;
+const BACKOFF_MAX_MS = 10000; // and back online reconnects at once (MarketStream.start)
 const STABLE_RESET_MS = 60000;
 const TOPICS_PER_REQUEST = 10; // the market's spot stream rejects more than 10 args per (un)subscribe request
 const CLOCK_SAMPLES = 32;
@@ -766,12 +766,25 @@ export class MarketStream {
   start() {
     if (this.running) return;
     this.running = true;
+    // Back online (Wi-Fi, sleep): reconnect now instead of waiting out the backoff (up to BACKOFF_MAX_MS).
+    if (typeof window !== 'undefined' && !this.onOnline) {
+      this.onOnline = () => {
+        if (!this.running || this.ws) return;
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+        this.backoff = BACKOFF_MIN_MS;
+        this._connect();
+      };
+      window.addEventListener('online', this.onOnline);
+    }
     this._connect();
   }
 
   stop() {
     if (!this.running) return;
     this.running = false;
+    if (this.onOnline) window.removeEventListener('online', this.onOnline);
+    this.onOnline = null;
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     this._teardown();

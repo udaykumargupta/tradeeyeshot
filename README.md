@@ -354,6 +354,7 @@ vendor/                the chart libraries and the Inter font — bundled, unmod
 icons/                 toolbar icons
 tools/make_icons.py    regenerates icons/ (Python 3, standard library only)
 tests/unit/            unit tests (node <file>.test.mjs)
+tests/perf/stress.mjs  load, lag and stress tests (see docs/PERFORMANCE.md)
 tests/e2e/             live tests in Chrome for Testing: e2e-pro.mjs (the Pro chart, ~1 h), e2e.mjs (Advanced and
                        Native modes), look.mjs (Pro theme), look-book.mjs (its order book), views.mjs (Standard /
                        Advanced / Depth); sites.mjs holds the addresses they use, cdp.mjs is their CDP helper
@@ -367,6 +368,10 @@ There is no build step, nothing to install and no npm.
 for t in tests/unit/*.test.mjs; do node "$t"; done
 cd tests/e2e && node look.mjs && node look-book.mjs && node views.mjs && node e2e.mjs && node e2e-pro.mjs
 ```
+
+Load, lag and stress tests (live lag, synthetic bursts far beyond real markets, long histories, the trading
+page's main thread, tabs, outages, memory) are in `tests/perf/stress.mjs`; results and the scalability notes
+are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 The live tests need Chrome for Testing in `~/Applications` (or `TL_CHROME=/path/to/chrome`) and load the real extension
 in a throwaway profile; they write screenshots and profiles under `$TMPDIR/trade-lens-tests` (`TL_WORK` overrides).

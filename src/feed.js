@@ -251,6 +251,7 @@ export function createFeed({ log } = {}) {
   const subs = new Map(); // subId -> sub
   const topicSubs = new Map(); // `${category}|${topic}` -> Set<sub>  (the topic refcount)
   const streams = new Map(); // category -> { stream, idleTimer }
+  const downSince = new Map(); // category -> ms its stream went down (until it reconnects)
   const tickers = new Map(); // `${category}:${symbol}` -> ticker fields merged from snapshot + deltas
   let nextSubId = 1;
   let fillTimer = null;
@@ -400,6 +401,8 @@ export function createFeed({ log } = {}) {
       buffer: null, // aggregated modes: events held while seeding
       repairTimer: null,
       closed: false,
+      onGap: typeof args.onGap === 'function' ? args.onGap : null, // a disconnect too long to repair bar by bar
+      hold: null, // kline mode: stream bars held while a backfill is read (so it can still amend the bar it ends on)
     };
     subs.set(sub.subId, sub);
     addTopic(sub);
@@ -494,10 +497,66 @@ export function createFeed({ log } = {}) {
   }
 
   function onStreamStatus(category, status, info) {
-    if (disposed || status !== 'open' || !(info && info.reconnect)) return;
+    if (disposed) return;
+    if (status === 'reconnecting') {
+      if (!downSince.has(category)) downSince.set(category, Date.now());
+      return;
+    }
+    if (status !== 'open' || !(info && info.reconnect)) return;
+    const downMs = Date.now() - (downSince.get(category) || Date.now());
+    downSince.delete(category);
     // Pushes may have been missed while disconnected: repair each live bar from REST.
-    debug(`feed: ${category} stream reconnected, resyncing live bars`);
-    for (const sub of subs.values()) if (sub.category === category) resync(sub);
+    debug(`feed: ${category} stream reconnected after ${downMs} ms, resyncing live bars`);
+    for (const sub of subs.values()) {
+      if (sub.category !== category) continue;
+      // Aggregated bars (1 s from trades, mark) closed while disconnected were filled flat: past a bar or
+      // two the subscriber reloads them from REST.
+      if (sub.mode !== 'kline' && sub.onGap && downMs >= 2 * minIntervalMs(sub.interval)) gap(sub);
+      else {
+        // A kline bar may have closed while disconnected: hold the stream's bars until the backfill is in, or the
+        // stream's next bar would come first and the chart could no longer take the closed bar's final values.
+        if (sub.mode === 'kline' && Number.isFinite(sub.lastTime) && periodStart(serverNow(category), sub.interval) > sub.lastTime) sub.hold = [];
+        resync(sub);
+      }
+    }
+  }
+
+  function gap(sub) {
+    if (sub.closed || disposed || !sub.onGap) return;
+    try {
+      sub.onGap();
+    } catch (e) {
+      console.warn(LOG, 'feed: gap handler failed', e);
+    }
+  }
+
+  // A disconnect spanned a bar boundary: the bars since the last one pushed, from REST and in order (the last
+  // pushed bar gets its final values, the missed ones are appended). Past one REST page, the subscriber reloads.
+  async function backfill(sub, now) {
+    const n = Math.ceil((now - sub.lastTime) / minIntervalMs(sub.interval)) + 1;
+    if (n > KLINE_MAX_LIMIT) {
+      releaseHold(sub);
+      return gap(sub);
+    }
+    let page = [];
+    try {
+      page = await restCall(() =>
+        fetchBars({ category: sub.category, symbol: sub.symbol, kind: sub.kind, interval: sub.interval, limit: Math.max(RESYNC_BARS, n), signal: abort.signal }),
+      );
+    } catch (e) {
+      if (!disposed && !sub.closed && !(e && e.name === 'AbortError')) console.warn(LOG, `feed: backfill of ${sub.topic} failed:`, errorText(e));
+    }
+    if (sub.closed || disposed) return undefined;
+    if (page.length) debug(`feed: backfilled ${sub.topic} from ${new Date(sub.lastTime).toISOString()} (${page.length} bars read)`);
+    for (const bar of page) if (bar.time >= sub.lastTime) push(sub, bar);
+    releaseHold(sub); // then the stream's bars that came meanwhile (older ones are dropped by push)
+    return undefined;
+  }
+
+  function releaseHold(sub) {
+    const held = sub.hold || [];
+    sub.hold = null;
+    for (const bar of held) push(sub, bar);
   }
 
   function onStreamMessage(category, msg) {
@@ -508,7 +567,10 @@ export function createFeed({ log } = {}) {
     if (!set || !set.size) return;
     if (topic.startsWith('kline.')) {
       const list = (Array.isArray(msg.data) ? msg.data : []).map(klineBar).filter(Boolean);
-      for (const sub of set) for (const bar of list) push(sub, bar); // closed bar, then the new one
+      for (const sub of set) {
+        if (sub.hold) sub.hold.push(...list);
+        else for (const bar of list) push(sub, bar); // closed bar, then the new one
+      }
     } else if (topic.startsWith('publicTrade.')) {
       const events = (Array.isArray(msg.data) ? msg.data : []).map(tradeEvent).filter(Boolean);
       feed(set, events.sort((a, b) => a.time - b.time));
@@ -684,6 +746,11 @@ export function createFeed({ log } = {}) {
   // mark-bar rollover (our open may differ from the server's by a missed update).
   async function resync(sub) {
     if (sub.closed || disposed || !hasRestBars(sub)) return;
+    if (sub.mode === 'kline' && Number.isFinite(sub.lastTime)) {
+      const now = serverNow(sub.category);
+      if (periodStart(now, sub.interval) > sub.lastTime) return backfill(sub, now);
+    }
+    releaseHold(sub);
     const startedAt = Date.now();
     let bar;
     try {

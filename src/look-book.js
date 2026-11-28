@@ -272,6 +272,9 @@ ${S} #orderbook-sell > div > :last-child { padding: 0 8px 0 2px !important; }
   let observer = null;
   let rebindTimer = 0;
   let frame = 0;
+  let waitTimer = 0;
+  let lastUpdate = 0;
+  const UPDATE_MS = 100;
   let tip = null;
   let hovered = null; // the hovered row element
   let state = null; // the last computed book, for the hover card
@@ -336,6 +339,7 @@ ${S} #orderbook-sell > div > :last-child { padding: 0 8px 0 2px !important; }
 
   function update() {
     frame = 0;
+    lastUpdate = performance.now();
     if (!rules) return;
     // the lists come and go with the site's view buttons: look them up afresh each time
     const found = findBook();
@@ -407,8 +411,18 @@ ${S} #orderbook-sell > div > :last-child { padding: 0 8px 0 2px !important; }
     if (hovered) showTip(hovered);
   }
 
+  // At most UPDATE_MS apart (an exchange pushes its book about every 100 ms): every update rewrites rules in
+  // the extension's stylesheet, which costs the page a style recalculation (measured: ~8 ms a frame on a busy
+  // trading page when done every frame).
   function schedule() {
-    if (!frame) frame = requestAnimationFrame(update);
+    if (frame || waitTimer) return;
+    const wait = lastUpdate + UPDATE_MS - performance.now();
+    if (wait > 0) {
+      waitTimer = setTimeout(() => {
+        waitTimer = 0;
+        frame = requestAnimationFrame(update);
+      }, wait);
+    } else frame = requestAnimationFrame(update);
   }
 
   function bind() {
@@ -543,6 +557,8 @@ ${S} #orderbook-sell > div > :last-child { padding: 0 8px 0 2px !important; }
     if (!rules) return;
     clearInterval(rebindTimer);
     if (frame) cancelAnimationFrame(frame);
+    clearTimeout(waitTimer);
+    waitTimer = 0;
     frame = 0;
     if (observer) observer.disconnect();
     observer = null;

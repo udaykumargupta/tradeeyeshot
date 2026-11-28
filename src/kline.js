@@ -80,6 +80,18 @@ const FORWARD_BARS = 500;
 const MAX_BARS = 5000; // feed limit per request
 const JUMP_PAD = 1000; // bars loaded on each side of a Go-to target
 const NEWER_BARS = 1000; // bars per page when a past window loads toward now (one market API request)
+// Every live update makes the chart library recompute each indicator over the whole series, so its cost
+// grows with the series (measured, 10 indicators, 10 updates/s: 10k bars 25 % of the main thread, 30k 50 %,
+// 86k 96 % at 8 fps). Big series get their live updates batched (no bar is dropped: only intermediate
+// updates of the same bar are merged), and a series past LIVE_MAX_BARS is reloaded to its newest bars
+// while the user is at the live edge (a 1 s chart gets there after ~4 h).
+const LIVE_BATCH = [
+  [10000, 0], // up to this many bars: every update at once
+  [20000, 200],
+  [40000, 500],
+  [Infinity, 1000],
+];
+const LIVE_MAX_BARS = 15000;
 const RETRY_FORWARD_MS = 3000;
 const SAVE_DELAY_MS = 400;
 const CS_SAVE_DELAY_MS = 600; // chart settings (chrome.storage.sync allows 120 writes a minute)
@@ -841,6 +853,7 @@ let axisWidth = AXIS_W;
 let gen = 0; // bumps on every full (re)load; older answers and live bars are dropped
 let series = { gen: 0, raw: [], ha: [] }; // bars of the main series as the server sends them, plus Heikin Ashi
 let mainSub = 0;
+const liveQ = { bars: [], timer: 0, lastFlush: 0, callback: null, gen: -1 }; // batched live updates (LIVE_BATCH)
 let loadedOnce = false; // the saved layout is restored after the first successful load
 let pendingRange = null; // { ms } of a range button, applied after the next load
 // Go to: the target applied after the next load (like pendingRange), and whether the series is a window
@@ -1045,12 +1058,9 @@ function subscribeMain({ callback }) {
     return;
   }
   try {
-    mainSub = feed.subscribe(seriesArgs(), (bar) => {
+    mainSub = feed.subscribe(Object.assign(seriesArgs(), { onGap: () => onFeedGap(g) }), (bar) => {
       if (g !== gen) return;
-      const k = applyLive(bar);
-      if (!k) return;
-      callback(k);
-      onTick();
+      queueLive(bar, callback, g);
     });
   } catch (e) {
     console.warn(LOG, 'live bars unavailable:', (e && e.message) || e);
@@ -1060,6 +1070,70 @@ function subscribeMain({ callback }) {
 function unsubscribeMain() {
   if (mainSub) feed.unsubscribe(mainSub);
   mainSub = 0;
+  clearTimeout(liveQ.timer);
+  liveQ.timer = 0;
+  liveQ.bars = [];
+}
+
+// The feed was disconnected too long to repair the live bars one by one: reload the series (and its mark line).
+function onFeedGap(g) {
+  if (g !== gen || replay.phase !== 'off' || offLive()) return;
+  console.info(LOG, 'chart: reloading after a long disconnect');
+  reloadJump({ now: true });
+}
+
+function liveBatchMs() {
+  const n = series.raw.length;
+  for (const [max, ms] of LIVE_BATCH) if (n <= max) return ms;
+  return 1000;
+}
+
+// A live bar to the chart: at once, or with the others of its batch (newest version of each bar, in order).
+function queueLive(bar, callback, g) {
+  const q = liveQ;
+  if (q.gen !== g) {
+    clearTimeout(q.timer);
+    q.timer = 0;
+    q.bars = [];
+    q.gen = g;
+  }
+  q.callback = callback;
+  const last = q.bars[q.bars.length - 1];
+  if (last && last.time === bar.time) q.bars[q.bars.length - 1] = bar;
+  else q.bars.push(bar);
+  if (q.timer) return;
+  const wait = q.lastFlush + liveBatchMs() - Date.now();
+  if (wait <= 0) return flushLive();
+  q.timer = setTimeout(guard(flushLive), wait);
+  return undefined;
+}
+
+function flushLive() {
+  const q = liveQ;
+  q.timer = 0;
+  q.lastFlush = Date.now();
+  const bars = q.bars;
+  q.bars = [];
+  if (q.gen !== gen || !bars.length) return;
+  let pushed = false;
+  for (const bar of bars) {
+    const k = applyLive(bar);
+    if (!k) continue;
+    q.callback(k);
+    pushed = true;
+  }
+  if (!pushed) return;
+  onTick();
+  trimLive();
+}
+
+// A series grown past LIVE_MAX_BARS goes back to its newest bars, but only while the user watches the live
+// edge and isn't drawing (a reload would drop what they scrolled back to, or the drawing being placed).
+function trimLive() {
+  if (series.raw.length <= LIVE_MAX_BARS || replay.phase !== 'off' || offLive() || draw.drawingId || draw.pointerDown) return;
+  if (ui.toLatest && !ui.toLatest.hidden) return;
+  console.info(LOG, `chart: ${series.raw.length} bars, reloading the newest ${INIT_BARS}`);
+  reloadJump({ now: true });
 }
 
 // Folds a live bar into the series; returns what the chart gets (the bar, or its Heikin Ashi bar).
@@ -1175,7 +1249,7 @@ function startMarkLive(g) {
   stopMarkLive();
   if (!mark.on) return;
   try {
-    mark.sub = feed.subscribe({ category: 'linear', symbol: market.symbol, kind: 'mark', resolution: view.interval }, (bar) => {
+    mark.sub = feed.subscribe({ category: 'linear', symbol: market.symbol, kind: 'mark', resolution: view.interval, onGap: () => onFeedGap(g) }, (bar) => {
       if (g !== gen || !mark.on) return;
       mark.map.set(bar.time, bar.close);
       mark.last = bar;
@@ -5624,6 +5698,7 @@ async function start() {
   window.__tlKline = { chart, feed, market, view: () => view, scale, draw, mark, replay, cs: () => cs, templates, history, drawings: serializeDrawings, undo, redo, figureTexts,
     layoutRestored: () => layoutRestored, axisLabels: (paneId = PANE_MAIN) => axisLbl.laid.get(paneId) || [], timeLabels: () => axisLbl.time,
     axisAt, clock: () => ({ offset: axisLbl.offset, timer: !!axisLbl.timer, shown: axisLbl.shown }), setInvert, resetView,
+    addIndicator: (name, opts) => addIndicator(name, Object.assign({ save: false }, opts)), // tests (tests/perf): not saved
     indicators: userIndicators, figureLooks: (id) => { const i = indById(id); return i ? figureLooks(i) : null; }, baseline: () => Object.assign({}, baseline),
     rightMargin: () => Object.assign({}, rightMargin), ichimokuAhead: (id) => { const i = indById(id); return i ? ichimokuAhead(chart.getDataList(), i.calcParams) : null; },
     seriesHidden: () => seriesHidden, emoji: () => ({ last: emoji.last, recent: emoji.recent.slice() }),
