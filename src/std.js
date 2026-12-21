@@ -32,6 +32,7 @@ const VOLUME_PANE_H = 100;
 const BAR_SPACE = 8.3; // px per bar, as on the simple charts of trading sites
 const INIT_BARS = 500;
 const OLDER_BARS = 500;
+const LIVE_MAX_BARS = 10000; // past this the series is reloaded to its newest INIT_BARS (see subscribeBar)
 const RETRY_MS = 3000;
 const MA_N = 20;
 // The interval row (as on the simple charts of trading sites); the other intervals are under ▾.
@@ -120,7 +121,8 @@ function fmt(n, digits) {
 // Percentages are cut, not rounded, to two decimals (0.509 % → 0.50 %), as trading sites print them.
 function pct(part, whole) {
   if (!Number.isFinite(part) || !(whole > 0)) return '--';
-  const p = Math.trunc((part / whole) * 10000) / 100;
+  // (rounded to 6 places first, so 0.57 / 100 cuts to 0.57, not 0.56 through float error)
+  const p = Math.trunc(Number(((part / whole) * 10000).toFixed(6))) / 100;
   return `${p > 0 ? '+' : p < 0 ? MINUS : ''}${Math.abs(p).toFixed(2)}%`;
 }
 
@@ -241,7 +243,8 @@ function renderBar() {
 
 // An interval picked here: this tab's at once; the page sets its own chart to it (and saves it as the choice).
 function pickInterval(code) {
-  if (!isInterval(code) || code === view.interval) return;
+  // against the interval asked for, not the one shown (1s on a spot page shows as 1m: 1m must still be settable)
+  if (!isInterval(code) || code === (pageInterval || settings.tvInterval)) return;
   if (market.mirror) {
     pageInterval = code;
     postToParent({ type: 'interval', code });
@@ -251,16 +254,22 @@ function pickInterval(code) {
   }
 }
 
+// Saves one after another (each reads, merges and writes the stored settings, so overlapping ones could lose a
+// change); the storage echo is ignored while they are in flight, then the stored truth is read back (it may hold
+// a change made elsewhere meanwhile, e.g. the popup's theme).
 let pendingSaves = 0;
+let saveChain = Promise.resolve();
 function save(patch) {
   const clean = TL.sanitizePatch(patch, ['tvInterval', 'stdChartType', 'stdPriceSource']);
   if (!Object.keys(clean).length) return;
   apply(TL.mergeSettings(Object.assign({}, settings, clean)));
   pendingSaves++;
-  TL.saveSettings(clean)
+  saveChain = saveChain
+    .then(() => TL.saveSettings(clean))
     .catch((e) => console.warn(LOG, 'saving settings failed', e))
     .finally(() => {
       pendingSaves--;
+      if (pendingSaves === 0) TL.loadSettings().then(guard((s) => pendingSaves === 0 && apply(s)));
     });
 }
 
@@ -397,7 +406,14 @@ const loader = {
         const last = series[series.length - 1];
         if (last && bar.time === last.time) series[series.length - 1] = bar;
         else if (!last || bar.time > last.time) series.push(bar);
+        // a long-running series (1s bars: 3,600 an hour) is reloaded to its newest bars while the live edge is in
+        // view: every update recomputes the indicators over the whole series
+        if (series.length > LIVE_MAX_BARS && atLiveEdge()) {
+          chart.resetData();
+          return;
+        }
         callback(kOf(bar));
+        if (!ui.state.hidden && !ui.state.querySelector('button')) setState(null); // "No data…" before the first bar
         scheduleLegend();
       });
     } catch (e) {
@@ -406,6 +422,11 @@ const loader = {
   },
   unsubscribeBar: () => unsubscribe(),
 };
+
+function atLiveEdge() {
+  const r = chart.getVisibleRange();
+  return !r || r.realTo >= chart.getDataList().length - 1;
+}
 
 function unsubscribe() {
   if (liveSub) feed.unsubscribe(liveSub);
@@ -450,6 +471,7 @@ async function getBars({ type, callback }) {
     r = await feed.bars(Object.assign(seriesArgs(), { from: oldest.time / 1000, to: oldest.time / 1000, countBack: OLDER_BARS }));
   } catch (e) {
     if (g !== gen) return;
+    console.info(LOG, 'simple chart: older bars unavailable, retrying on the next scroll:', (e && e.message) || e);
     await new Promise((res) => setTimeout(res, RETRY_MS));
     if (g === gen) callback([], { forward: true, backward: false });
     return;

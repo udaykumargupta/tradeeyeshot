@@ -83,6 +83,23 @@ send(ws, ek({ close: '10.2', confirm: true }, T + 1900));
 check('a confirmed (closing) kline push is taken as sent', fresh[fresh.length - 1].close === 10.2, fresh[fresh.length - 1]);
 check('one symbol\'s ticker does not move another symbol\'s bar', got.every((x) => x.close < 10 || x.close > 90));
 
+// after the stream closed the bar (confirm), a late ticker of that period leaves its final close alone
+let nE = fresh.length;
+send(ws, { topic: 'tickers.ETHUSDT', type: 'delta', ts: T + 2100, data: { symbol: 'ETHUSDT', lastPrice: '10.9' } });
+check('a late ticker after the closing kline push does not rewrite the final close', fresh.length === nE && fresh[fresh.length - 1].close === 10.2, fresh[fresh.length - 1]);
+
+// a ticker sent before the newest kline push (it can arrive later: another topic) does not step the close back
+const sol = [];
+const id3 = feed.subscribe({ category: 'linear', symbol: 'SOLUSDT', resolution: '30' }, (x) => sol.push(x));
+const sk = (o, ts) => ({ topic: 'kline.30.SOLUSDT', type: 'snapshot', ts, data: [Object.assign({ start: T, end: T + M30 - 1, interval: '30', open: '100', high: '102', low: '99', close: '101', volume: '5', turnover: '500', confirm: false, timestamp: ts }, o)] });
+send(ws, sk({}, T + 2000));
+const nS = sol.length;
+send(ws, { topic: 'tickers.SOLUSDT', type: 'delta', ts: T + 1500, data: { symbol: 'SOLUSDT', lastPrice: '100.2' } });
+check('a ticker older than the newest kline push is ignored', sol.length === nS && sol[sol.length - 1].close === 101, sol[sol.length - 1]);
+send(ws, { topic: 'tickers.SOLUSDT', type: 'delta', ts: T + 2500, data: { symbol: 'SOLUSDT', lastPrice: '101.3' } });
+check('… a newer one still moves it', sol[sol.length - 1].close === 101.3, sol[sol.length - 1]);
+feed.unsubscribe(id3);
+
 // spot: the ticker is a snapshot with lastPrice
 const spot = [];
 feed.subscribe({ category: 'spot', symbol: 'BTCUSDT', resolution: '30' }, (x) => spot.push(x));

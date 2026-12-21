@@ -260,7 +260,7 @@
     }
   }
 
-  // The interval changed (picked in the Pro chart, in the Standard view, in the popup, or on the site's chart):
+  // The interval changed (picked in the Pro chart, in the Standard view, in another tab, or on the site's chart):
   // tell the sides that don't know yet. The Standard view (std.html) hears every change; it ignores its own.
   function shareInterval(bv, code, { toChart = false, toSite = false } = {}) {
     if (!bv || !code) return;
@@ -504,8 +504,14 @@
       renderChartView();
       console.info(LOG, `showing the chart for ${key}`);
     } else if (!kept && state.bv && state.bv.phase === 'ready') {
-      // Re-inserted rather than moved: pro.html reloads by itself and says 'ready' again.
-      state.bv.phase = 'loading';
+      // Re-inserted rather than moved: pro.html reloads by itself and says 'ready' again (or falls back, as on
+      // its first load).
+      const bv = state.bv;
+      bv.phase = 'loading';
+      clearTimeout(bv.timer);
+      bv.timer = setTimeout(guard(() => {
+        if (state.bv === bv && bv.phase === 'loading') fallbackBv(bv, `no answer from the reloaded chart page within ${CHART_READY_TIMEOUT_MS / 1000} s`);
+      }), CHART_READY_TIMEOUT_MS);
     }
     if (state.shell) applyShellTheme(state.shell);
   }
@@ -514,7 +520,10 @@
   // another instrument is taken out (the tabs row stays), so the cover never shows the wrong market.
   function coverHost(host, key) {
     const shownKey = state.bv ? state.bv.key : null;
-    if (shownKey && shownKey !== key) clearOverlayContent(VIEW_PRO);
+    if (shownKey && shownKey !== key) {
+      clearOverlayContent(VIEW_PRO);
+      updatePanelsInstrument(); // the Overview / Data / Feed panels don't keep showing the previous pair
+    }
     claimHost(host);
     if (!state.overlay) state.overlay = createOverlay();
     const bg = themeBg();
@@ -601,8 +610,10 @@
     state.pillKind = null;
   }
 
-  // The "No market data" pill shows for UNSUPPORTED_PILL_MS after the key was flagged, then goes away.
+  // The "No market data" pill shows for UNSUPPORTED_PILL_MS after the key was flagged, then goes away. A
+  // "Pro chart unavailable" pill stays until clicked (it is the way back to our chart on this page).
   function unsupportedPillVisible(key) {
+    if (pillLabelByKey.has(key)) return true;
     let since = unsupportedSince.get(key);
     if (since === undefined) {
       since = Date.now();
@@ -895,7 +906,7 @@
     }));
   }
 
-  // ── Chart views: Standard (the Pro chart), Advanced (the widget chart), Depth ──
+  // ── Chart views (stored ids): 'advanced' = Standard (std.html), 'standard' = TradeView (the Pro chart), 'depth' ──
 
   function selectChartView(id) {
     if (!TL.CHART_VIEWS.includes(id) || state.settings.chartView === id) return;
@@ -917,7 +928,7 @@
   }
 
   // Shows the chosen view in the Chart tab. The Pro chart stays loaded underneath (hidden), so
-  // switching back is instant; the widget chart is kept once loaded; the depth chart exists only
+  // switching back is instant; the Standard view is kept once loaded; the depth chart exists only
   // while shown, as it streams the order book.
   function renderChartView() {
     const sh = state.shell;
@@ -1086,9 +1097,17 @@
   }
 
   // The Pro chart could not start on this page: the site's own chart comes back, with a "Pro chart unavailable"
-  // pill for a few seconds (a click on it tries again).
+  // pill that stays until clicked (a click tries again). When another view (Standard, Depth) is on screen it stays,
+  // and the TradeView view shows the error with a Retry instead.
   function fallbackBv(bv, reason) {
-    if (state.bv !== bv || bv.phase === 'gone') return;
+    if (state.bv !== bv || bv.phase === 'gone' || bv.phase === 'error') return;
+    clearTimeout(bv.timer);
+    bv.timer = 0;
+    if (state.settings.chartView !== 'standard' && bv.resolved) {
+      console.warn(LOG, `TradeView chart unavailable (${reason}); the other views stay`);
+      showBvError(bv, 'The TradeView chart could not start on this page');
+      return;
+    }
     console.warn(LOG, `Pro chart unavailable (${reason}); showing the site's own chart`);
     markUnsupported(bv.key, `Pro chart unavailable on this page: ${reason}`, 'Pro chart unavailable');
   }
@@ -1260,6 +1279,16 @@
     const site = siteFromHostname(location.hostname);
     const parsed = parsePage(location, state.title);
     const key = parsed ? instrumentKey(parsed) : null;
+    if (key !== state.key) {
+      // a Pro chart that could not start on one pair is tried again on the next (or when coming back to it)
+      for (const k of [...pillLabelByKey.keys()]) {
+        if (k === key) continue;
+        unsupported.delete(k);
+        unsupportedSince.delete(k);
+        reasonByKey.delete(k);
+        pillLabelByKey.delete(k);
+      }
+    }
     state.key = key;
     const settled = titleKeySettled(parsed, key);
 
@@ -1416,9 +1445,14 @@
       if (d.type === 'ready') {
         const pending = bv.ivPending;
         bv.ivPending = null;
-        if (typeof d.interval === 'string' && TL.TV_INTERVALS.some((i) => i.code === d.interval)) bv.iv = d.interval;
+        const at = typeof d.interval === 'string' && TL.TV_INTERVALS.some((i) => i.code === d.interval) ? d.interval : null;
+        // first 'ready': the chart's interval is ours; a reloaded chart (re-inserted frame) reports the one in its
+        // address, which may be old: it gets the current one instead
+        const want = pending || (bv.readyOnce ? bv.iv : null);
+        if (at && !bv.readyOnce) bv.iv = at;
+        bv.readyOnce = true;
         onChartReady(bv);
-        if (pending && pending !== bv.iv) shareInterval(bv, pending, { toChart: true });
+        if (want && want !== at) shareInterval(bv, want, { toChart: true });
         followSiteInterval();
       } else if (d.type === 'interval' && TL.TV_INTERVALS.some((i) => i.code === d.code)) {
         bv.chartPicks.push({ code: d.code, at: Date.now() }); // its save comes back as a settings change: see init
@@ -1487,6 +1521,7 @@
       tvSymbol,
       note,
       reason: (key && reasonByKey.get(key)) || null,
+      label: (key && pillLabelByKey.get(key)) || null,
     };
   }
 
@@ -1574,8 +1609,8 @@
       if (ivPicked && state.bv) {
         // The Pro chart saves each interval picked in it: that save, coming back here (in order, a moment later),
         // is not a new choice — the chart and the site's chart have it already (or a newer pick), and sending it
-        // back to the chart after a quicker second pick would step it back. Anything else is the popup's interval
-        // list (or another tab's chart): share it; saves of the chart's picks still to come are then later
+        // back to the chart after a quicker second pick would step it back. Anything else is another tab's chart:
+        // share it; saves of the chart's picks still to come are then later
         // choices than it, so they are shared too.
         const bv = state.bv;
         const now = Date.now();

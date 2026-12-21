@@ -3097,13 +3097,29 @@ try {
   sh = r || (await p7.eval(SHELL));
   check('chart page not answering (held paused) → the site\'s own chart back, with a "Pro chart unavailable" pill', held.length >= 1 && r && sh.charts.length === 0 && !sh.coversChart, `after ${ms(t0)}: ${JSON.stringify(sh)}`);
   st = await status();
-  check('… popup status: unavailable here, with the reason', st && st.status === 'unsupported' && /Pro chart unavailable on this page/.test(st.reason || ''), st);
+  check('… popup status: "Pro chart unavailable", with the reason', st && st.status === 'unsupported' && st.label === 'Pro chart unavailable' && /Pro chart unavailable on this page/.test(st.reason || ''), st);
+  await sleep(9000);
+  check('… the pill stays (past the 8 s a "No market data" pill shows): it is the way back', /Pro chart unavailable/.test((await p7.eval(SHELL)).pill || ''));
   await sleep(1500);
   const fbWarn = logs.slice(fbStart).filter((l) => /\[TradeEyeShot\]/.test(l.text) && /warn/.test(l.type));
   check('… exactly one [TradeEyeShot] warning', fbWarn.length === 1, fbWarn.map((l) => l.text));
   for (const l of logs.slice(fbStart)) if (l.ours && fbWarn.includes(l)) l.expected = true;
-  holdPro = false;
   await closePage(p7);
+
+  // the same with the Standard view on screen: it stays (the overlay with it), and the TradeView view shows the
+  // error with a Retry
+  await pset({ chartView: 'advanced' });
+  const fb2Start = logs.length;
+  const p7b = await openPage(null);
+  await p7b.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
+  await p7b.send('Page.navigate', { url: SOL });
+  await p7b.waitFor(`!!document.querySelector('[data-tl-chart-host]')`, { timeout: 60000 });
+  r = await until(p7b, `(() => { const s = ${SHELL}; const v = document.querySelector('[data-tl-overlay] iframe[data-tl-view]'); return s.overlays === 1 && v && /std\.html/.test(v.src) && getComputedStyle(v).visibility === 'visible' && /could not start/.test(document.querySelector('[data-tl-overlay]').textContent) ? s : null; })()`, 45000, 500);
+  check('chart page not answering while the Standard view is shown → Standard stays, TradeView shows the error with a Retry', !!r && !r.pill, r || (await p7b.eval(SHELL)));
+  for (const l of logs.slice(fb2Start)) if (l.ours && /TradeView chart unavailable/.test(l.text)) l.expected = true;
+  holdPro = false;
+  await pset({ chartView: 'standard' });
+  await closePage(p7b);
 } catch (e) {
   check('acceptance run completed', false, String((e && e.stack) || e));
   try {

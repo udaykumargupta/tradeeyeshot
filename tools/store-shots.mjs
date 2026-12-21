@@ -54,24 +54,15 @@ try {
   await shot(depth, 'screenshot-3-depth.png');
   }
 
-  // 4. the popup, centred on a backdrop with a caption (screenshot styling only, nothing is saved)
+  // 4. the Standard view: the simple chart (candles with the close line, high / low marks, change and range in
+  // the legend, volume in coin and USDT with its MA20)
   if (want(4)) {
-  const popup = await newPage(browser, 'about:blank');
-  await size(popup, 1280, 800);
-  await popup.send('Page.navigate', { url: `chrome-extension://${ext}/popup.html` });
-  await sleep(1500);
-  await popup.eval(`(() => {
-    const st = document.createElement('style');
-    st.textContent = 'html { background: radial-gradient(90% 120% at 80% 100%, rgba(255,156,46,.16), transparent 60%), linear-gradient(135deg, #101014, #17181e) !important; min-height: 100%; } body { margin: 150px auto 0 !important; transform: scale(1.35); transform-origin: top center; box-shadow: 0 18px 60px rgba(0,0,0,.6); border-radius: 10px; } .cap { position: fixed; top: 44px; left: 0; right: 0; text-align: center; color: #fff; font: 600 34px -apple-system, sans-serif; } .cap span { color: #ff9c2e; }';
-    document.head.append(st);
-    const c = document.createElement('div');
-    c.className = 'cap';
-    c.innerHTML = 'Every setting in one place <span>·</span> one switch turns it all off';
-    document.documentElement.append(c);
-    return true;
-  })()`);
-  await sleep(500);
-  await shot(popup, 'screenshot-4-popup.png');
+  const std = await newPage(browser, 'about:blank');
+  await size(std, 1280, 800);
+  await std.send('Page.navigate', { url: `chrome-extension://${ext}/std.html?${Q}` });
+  await std.waitFor(`!!(window.__tlStd && __tlStd.chart.getDataList().length > 100)`, { timeout: 40000 });
+  await sleep(3000);
+  await shot(std, 'screenshot-4-standard.png');
   }
 
   // 5. the Data panel: open interest, long/short ratio and funding history (the panel module drawn full-page

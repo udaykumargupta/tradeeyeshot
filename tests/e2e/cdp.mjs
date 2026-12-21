@@ -267,22 +267,6 @@ export function collectConsole(browser) {
   return logs;
 }
 
-// Find the extension's chart.html OOPIF target and attach to it.
-export async function chartFrame(browser, { timeout = 20000 } = {}) {
-  const t0 = Date.now();
-  while (Date.now() - t0 < timeout) {
-    const { targetInfos } = await browser.send('Target.getTargets');
-    const t = targetInfos.find((t) => t.url.startsWith('chrome-extension://') && t.url.includes('/chart.html'));
-    if (t) {
-      const s = await session(browser, t.targetId);
-      await s.send('Runtime.enable');
-      return { s, info: t };
-    }
-    await sleep(300);
-  }
-  throw new Error('chart.html target not found');
-}
-
 // Id of the unpacked extension (from chrome://extensions-internals).
 export async function extensionId(browser, name = 'TradeEyeShot') {
   const { targetId } = await browser.send('Target.createTarget', { url: 'chrome://extensions-internals' });

@@ -187,7 +187,7 @@ function describeStatus(reply) {
     case 'hidden':
       return { text: 'Showing the original chart', tone: 'warn' };
     case 'unsupported':
-      return { text: 'No market data', tone: 'warn' };
+      return { text: typeof reply.label === 'string' && reply.label ? reply.label.slice(0, 60) : 'No market data', tone: 'warn' };
     case 'error':
       return { text: 'Pro chart could not load', tone: 'warn' };
     default:

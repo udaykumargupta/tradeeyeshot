@@ -5449,7 +5449,7 @@ function savePrefs(patch) {
   const clean = TL.sanitizePatch(patch, PREF_KEYS);
   if (!Object.keys(clean).length) return;
   // Mirror mode: picked here, the interval is this tab's at once (and the page sets its own chart to it); it is
-  // also saved as the user's choice, as before (the popup shows it, other tabs' charts and pages follow it).
+  // also saved as the user's choice, as before (other tabs' charts and pages follow it).
   if (market.mirror && 'tvInterval' in clean) {
     pageInterval = clean.tvInterval;
     postToParent({ type: 'interval', code: pageInterval });

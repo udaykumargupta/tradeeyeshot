@@ -31,6 +31,7 @@ TradeEyeShot: a pro chart with drawing tools, a depth view and a pro theme for c
 > • TradeView: the Pro chart
 > • Depth: a live depth chart of the order book, with running totals on hover
 > • Overview and Data tabs: contract details, funding rates, open interest and long/short ratio
+> • Feed tab: a link to the market's own social feed
 >
 > PRO THEME
 > • A dark trading theme for the whole page, with an order book that shows running totals, two-tone depth

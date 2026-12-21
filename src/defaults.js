@@ -51,7 +51,7 @@
   TL.DEFAULTS = Object.freeze({
     enabled: true,
     theme: 'dark', // 'dark' | 'light'
-    showMark: true, // pro/native modes: overlay the mark price on perpetuals
+    showMark: true, // the Pro chart: overlay the mark price on perpetuals
     tvInterval: '30', // pro mode: one of TL.TV_INTERVALS[].code
     tvPinned: Object.freeze(['1S', '1', '5', '15', '30', '60', '240', '1D', '1W', '1M']), // pro toolbar row
     tvChartType: 1, // pro mode: one of TL.TV_CHART_TYPES[].code

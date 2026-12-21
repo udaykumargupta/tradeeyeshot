@@ -410,6 +410,7 @@ export function createFeed({ log } = {}) {
       hold: null, // kline mode: stream bars held while a backfill is read (so it can still amend the bar it ends on)
       kbar: null, // kline mode: the newest bar pushed (OHLCV)
       tick: null, // kline mode: the newest ticker last price applied to it, { time (bar), price, ts }
+      kline: null, // kline mode: the newest kline-stream push of the newest bar, { time (bar), ts, final }
     };
     subs.set(sub.subId, sub);
     addTopic(sub);
@@ -578,7 +579,15 @@ export function createFeed({ log } = {}) {
       const list = rows.map((r) => r[0]);
       for (const sub of set) {
         if (sub.hold) sub.hold.push(...list);
-        else for (const [bar, d] of rows) push(sub, withNewerTick(sub, bar, d, msg.ts)); // closed bar, then the new one
+        else {
+          for (const [bar, d] of rows) {
+            push(sub, withNewerTick(sub, bar, d, msg.ts)); // closed bar, then the new one
+            // what a later ticker is checked against: a bar the stream closed is final, and a ticker sent before
+            // this push is older than its close
+            const ts = Number.isFinite(Number(d.timestamp)) ? Number(d.timestamp) : msg.ts;
+            if (sub.kbar && sub.kbar.time === bar.time) sub.kline = { time: bar.time, ts: Number.isFinite(ts) ? ts : -Infinity, final: d.confirm === true };
+          }
+        }
       }
     } else if (topic.startsWith('publicTrade.')) {
       const events = (Array.isArray(msg.data) ? msg.data : []).map(tradeEvent).filter(Boolean);
@@ -599,12 +608,16 @@ export function createFeed({ log } = {}) {
 
   // A ticker's last price on the bar being built (kline mode): close, and high/low if it goes past them.
   // Only inside the newest bar's period (a new bar waits for the kline stream, which brings its open and
-  // volume), only newer than the last one applied, and not while a backfill holds the stream's bars.
+  // volume), only newer than the last one applied and than the kline stream's own newest close of the bar, never
+  // on a bar the stream has closed (confirm), and not while a backfill holds the stream's bars.
   function applyTick(sub, price, ts) {
     const bar = sub.kbar;
     if (!bar || sub.hold || sub.closed || !(price > 0) || !Number.isFinite(price) || !Number.isFinite(ts)) return;
     const time = periodStart(ts, sub.interval);
     if (time !== bar.time || (sub.tick && ts <= sub.tick.ts)) return;
+    // not on a bar the stream has closed, nor older than the stream's newest close of it
+    const k = sub.kline;
+    if (k && k.time === bar.time && (k.final || ts <= k.ts)) return;
     sub.tick = { time, price, ts };
     if (price === bar.close) return;
     push(sub, { time, open: bar.open, high: Math.max(bar.high, price), low: Math.min(bar.low, price), close: price, volume: bar.volume, turnover: bar.turnover });
