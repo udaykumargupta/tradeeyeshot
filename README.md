@@ -358,6 +358,8 @@ tests/perf/stress.mjs  load, lag and stress tests (see docs/PERFORMANCE.md)
 tests/e2e/             live tests in Chrome for Testing: e2e-pro.mjs (the Pro chart, ~1 h), e2e.mjs (Advanced and
                        Native modes), look.mjs (Pro theme), look-book.mjs (its order book), views.mjs (Standard /
                        Advanced / Depth); sites.mjs holds the addresses they use, cdp.mjs is their CDP helper
+                       scenarios.mjs: the interval shared with the site's chart, the site's chart never
+                       uncovered while ours loads, spot ⇄ futures, the spot order book tabs
 ```
 
 There is no build step, nothing to install and no npm.
@@ -366,7 +368,7 @@ There is no build step, nothing to install and no npm.
 
 ```
 for t in tests/unit/*.test.mjs; do node "$t"; done
-cd tests/e2e && node look.mjs && node look-book.mjs && node views.mjs && node e2e.mjs && node e2e-pro.mjs
+cd tests/e2e && node look.mjs && node look-book.mjs && node views.mjs && node scenarios.mjs && node e2e.mjs && node e2e-pro.mjs
 ```
 
 Load, lag and stress tests (live lag, synthetic bursts far beyond real markets, long histories, the trading

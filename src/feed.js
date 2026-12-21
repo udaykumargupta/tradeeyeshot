@@ -382,7 +382,9 @@ export function createFeed({ log } = {}) {
     const mode = kind === 'mark' ? 'mark' : interval === '1s' ? 'trades' : 'kline';
     const topic =
       mode === 'kline' ? `kline.${interval}.${symbol}` : mode === 'trades' ? `publicTrade.${symbol}` : `tickers.${symbol}`;
-    const topics = mode === 'trades' ? [topic, `tickers.${symbol}`] : [topic]; // + watermark heartbeat
+    // trades: + tickers as watermark heartbeat · kline (last price): + tickers, whose last price moves the
+    // current bar between the kline stream's pushes (about one a second; tickers come about ten a second)
+    const topics = mode === 'kline' || mode === 'trades' ? [topic, `tickers.${symbol}`] : [topic];
     const sub = {
       subId: nextSubId++,
       onBar,
@@ -403,6 +405,8 @@ export function createFeed({ log } = {}) {
       closed: false,
       onGap: typeof args.onGap === 'function' ? args.onGap : null, // a disconnect too long to repair bar by bar
       hold: null, // kline mode: stream bars held while a backfill is read (so it can still amend the bar it ends on)
+      kbar: null, // kline mode: the newest bar pushed (OHLCV)
+      tick: null, // kline mode: the newest ticker last price applied to it, { time (bar), price, ts }
     };
     subs.set(sub.subId, sub);
     addTopic(sub);
@@ -431,6 +435,7 @@ export function createFeed({ log } = {}) {
   function push(sub, bar) {
     if (disposed || sub.closed || !(bar.time >= sub.lastTime)) return;
     sub.lastTime = bar.time;
+    if (sub.mode === 'kline') sub.kbar = { time: bar.time, open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: bar.volume };
     sub.lastPushAt = Date.now();
     try {
       sub.onBar({ time: bar.time, open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: roundVolume(bar.volume) });
@@ -566,16 +571,20 @@ export function createFeed({ log } = {}) {
     const set = topicSubs.get(`${category}|${topic}`);
     if (!set || !set.size) return;
     if (topic.startsWith('kline.')) {
-      const list = (Array.isArray(msg.data) ? msg.data : []).map(klineBar).filter(Boolean);
+      const rows = (Array.isArray(msg.data) ? msg.data : []).map((d) => [klineBar(d), d]).filter((r) => r[0]);
+      const list = rows.map((r) => r[0]);
       for (const sub of set) {
         if (sub.hold) sub.hold.push(...list);
-        else for (const bar of list) push(sub, bar); // closed bar, then the new one
+        else for (const [bar, d] of rows) push(sub, withNewerTick(sub, bar, d, msg.ts)); // closed bar, then the new one
       }
     } else if (topic.startsWith('publicTrade.')) {
       const events = (Array.isArray(msg.data) ? msg.data : []).map(tradeEvent).filter(Boolean);
       feed(set, events.sort((a, b) => a.time - b.time));
     } else if (topic.startsWith('tickers.')) {
       const d = msg.data;
+      if (isObj(d) && d.lastPrice !== undefined && d.lastPrice !== null && d.lastPrice !== '') {
+        for (const sub of set) if (sub.mode === 'kline') applyTick(sub, Number(d.lastPrice), msg.ts);
+      }
       // Linear deltas carry only changed fields: no markPrice means the mark is unchanged.
       if (!isObj(d) || d.markPrice === undefined || d.markPrice === null || d.markPrice === '') return;
       const price = Number(d.markPrice);
@@ -583,6 +592,29 @@ export function createFeed({ log } = {}) {
       const markSubs = [...set].filter((sub) => sub.mode === 'mark'); // 1s subs hold it as a heartbeat only
       if (price > 0 && Number.isFinite(price)) feed(markSubs, [{ time, price, size: 0 }]);
     }
+  }
+
+  // A ticker's last price on the bar being built (kline mode): close, and high/low if it goes past them.
+  // Only inside the newest bar's period (a new bar waits for the kline stream, which brings its open and
+  // volume), only newer than the last one applied, and not while a backfill holds the stream's bars.
+  function applyTick(sub, price, ts) {
+    const bar = sub.kbar;
+    if (!bar || sub.hold || sub.closed || !(price > 0) || !Number.isFinite(price) || !Number.isFinite(ts)) return;
+    const time = periodStart(ts, sub.interval);
+    if (time !== bar.time || (sub.tick && ts <= sub.tick.ts)) return;
+    sub.tick = { time, price, ts };
+    if (price === bar.close) return;
+    push(sub, { time, open: bar.open, high: Math.max(bar.high, price), low: Math.min(bar.low, price), close: price, volume: bar.volume });
+  }
+
+  // A kline push made before the newest ticker applied to its bar keeps that ticker's price, so the chart
+  // doesn't step back to an older one. A closed bar (confirm) is final and taken as sent.
+  function withNewerTick(sub, bar, d, msgTs) {
+    const t = sub.tick;
+    if (!t || t.time !== bar.time || d.confirm === true) return bar;
+    const ts = Number.isFinite(Number(d.timestamp)) ? Number(d.timestamp) : msgTs;
+    if (!(t.ts > ts)) return bar;
+    return { time: bar.time, open: bar.open, high: Math.max(bar.high, t.price), low: Math.min(bar.low, t.price), close: t.price, volume: bar.volume };
   }
 
   function mergeTicker(category, msg) {

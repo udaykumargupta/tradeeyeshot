@@ -103,11 +103,12 @@
   // wipe an overlay placed inside it (and reload chart.html). So the overlay goes on the container's
   // parent, which the widget never rewrites, while the container itself stays the visibility test.
   // A container that exists but is hidden or not mounted yet means "wait", never a fallback search.
-  function findChartHost() {
+  // early: the box counts before the site's chart is in it (only for the cover, which loads nothing).
+  function findChartHost({ early = false } = {}) {
     const el = document.getElementById('chart_container');
     if (!el || isOwnNode(el)) return findFallbackHost();
     const r = visibleRect(el);
-    return r && siteChartMounted(el) ? sameBoxParent(el, r) || el : null;
+    return r && (early || siteChartMounted(el)) ? sameBoxParent(el, r) || el : null;
   }
 
   // The site server-renders #chart_container empty, and React hydration then deletes every node
@@ -145,6 +146,141 @@
       : null;
   }
 
+  // ── 2b. The trading page's chart interval, shared with the Pro chart ─────────────────────────
+  // The Pro chart shows the interval of the site's own chart, and an interval picked in the Pro chart is set
+  // on the site's chart too: turning the extension off, the Original view, a reload, another coin or spot ⇄
+  // futures then show the same candles the site itself would (the site keeps or resets its interval as it
+  // always does). The site's chart is a charting-library frame of the site's own origin, so its interval
+  // control can be read and used from here; nothing is stored by us.
+
+  // The site's chart frame's document (same origin), or null.
+  function siteChartDoc() {
+    const box = document.getElementById('chart_container');
+    const frames = box ? box.querySelectorAll('iframe') : document.querySelectorAll('iframe');
+    for (const f of frames) {
+      if (isOwnNode(f) || !isChartIframe(f)) continue;
+      try {
+        if (f.contentDocument && f.contentDocument.body) return f.contentDocument;
+      } catch (_) {
+        /* another origin: not readable */
+      }
+    }
+    return null;
+  }
+
+  // The interval the site's chart shows, as a Pro chart code ('15', '60', '1D' …), or null.
+  function intervalCode(text) {
+    const m = /^(\d+)\s*([smhDWM])$/.exec(String(text || '').trim());
+    if (!m) return null;
+    const n = Number(m[1]);
+    const code = m[2] === 'm' ? String(n) : m[2] === 'h' ? String(n * 60) : m[2] === 's' ? `${n}S` : `${n}${m[2]}`;
+    return TL.TV_INTERVALS.some((i) => i.code === code) ? code : null;
+  }
+
+  function siteIntervalButton(doc) {
+    const box = doc && doc.getElementById('header-toolbar-intervals');
+    return box ? box.querySelector('button, [role="button"]') || box.firstElementChild : null;
+  }
+
+  function readSiteInterval() {
+    const doc = siteChartDoc();
+    const box = doc && doc.getElementById('header-toolbar-intervals');
+    return box ? intervalCode(box.textContent) : null;
+  }
+
+  // Sets the site's chart to `code` through its own interval menu (codes it lacks are left alone).
+  let siteIntervalBusy = false;
+  let siteAsked = { code: null, at: 0 }; // the interval we last set on the site's chart (its header follows later)
+  async function setSiteInterval(code) {
+    const doc = siteChartDoc();
+    const btn = siteIntervalButton(doc);
+    if (!btn || siteIntervalBusy || readSiteInterval() === code) return;
+    siteIntervalBusy = true;
+    siteAsked = { code, at: Date.now() };
+    // The site's menu takes the keyboard focus into its (covered) chart: give it back to where it was (our
+    // chart, usually), or the Pro chart's shortcuts would go to the site's chart until the user clicks ours.
+    const focused = document.activeElement;
+    try {
+      btn.click();
+      let item = null;
+      for (let i = 0; i < 20 && !item; i++) {
+        await new Promise((r) => setTimeout(r, 25));
+        item = [...doc.querySelectorAll(`[data-value="${CSS.escape(code)}"]`)].find((e) => e.offsetParent && !e.closest('#header-toolbar-intervals'));
+      }
+      if (item) item.click();
+      else btn.click(); // not on the site's list: close its menu again
+    } finally {
+      siteIntervalBusy = false;
+      // The site's chart frame can hold the real keyboard focus while this page still names our frame as its
+      // active element, so ask that frame's document (same origin) whether it has the focus.
+      const siteFrame = doc.defaultView && doc.defaultView.frameElement;
+      const stolen = () => {
+        try {
+          return doc.hasFocus();
+        } catch (_) {
+          return document.activeElement === siteFrame;
+        }
+      };
+      const refocus = () => {
+        if (!focused || focused === siteFrame || !focused.isConnected || typeof focused.focus !== 'function') return;
+        if (document.activeElement === focused && !stolen()) return;
+        try {
+          if (document.activeElement === focused && typeof focused.blur === 'function') focused.blur();
+          focused.focus({ preventScroll: true });
+        } catch (_) {
+          /* not focusable any more */
+        }
+      };
+      refocus();
+      // The site's chart can take the focus again later (as its menu closes, when its new bars are in): for a
+      // while, focus that lands in the site's chart goes straight back.
+      const until = Date.now() + 2000;
+      const guardFocus = () => {
+        if (stolen()) refocus();
+        if (Date.now() < until) setTimeout(guardFocus, 50);
+      };
+      setTimeout(guardFocus, 50);
+    }
+  }
+
+  // The Advanced view's widget takes the classic interval codes.
+  function widgetInterval(code) {
+    const c = code === '1S' ? '1' : code === '1D' ? 'D' : code === '1W' ? 'W' : code;
+    return TL.INTERVALS.some((i) => i.code === c) ? c : null;
+  }
+
+  // The Pro chart's interval changed (picked there, in the popup, or on the site's chart): tell the side
+  // that doesn't know yet, and rebuild the Advanced view at it when it is next shown.
+  function shareInterval(bv, code, { toChart = false, toSite = false } = {}) {
+    if (!bv || !code) return;
+    bv.iv = code;
+    // to pro.html once it has said 'ready' (before that its frame may not hold our page yet); a code that comes
+    // earlier is sent with the 'ready'
+    if (toChart) {
+      if (bv.phase === 'ready' && bv.chart && bv.chart.contentWindow) bv.chart.contentWindow.postMessage({ source: 'tl-content', type: 'interval', code }, EXT_ORIGIN);
+      else bv.ivPending = code;
+    }
+    if (toSite) setSiteInterval(code).catch((e) => console.warn(LOG, 'setting the site chart interval failed', e));
+    if (bv.tvFrame && bv.tvFrameIv !== widgetInterval(code)) {
+      bv.tvFrame.remove();
+      bv.tvFrame = null;
+      renderChartView();
+    }
+  }
+
+  // Poll tick: the site's chart changed interval by itself (its Original view, its own reset on a new page).
+  function followSiteInterval() {
+    const bv = state.bv;
+    if (!bv || (bv.phase !== 'ready' && bv.phase !== 'loading')) return;
+    const code = readSiteInterval();
+    if (!code || code === bv.siteIv) return;
+    bv.siteIv = code;
+    // the site's chart reaching the interval we set on it (its header can follow a second or more later, after
+    // the user has picked another one here, e.g. 1s that the site lacks): our own change coming back, not the site's
+    if (code === siteAsked.code && Date.now() - siteAsked.at < 10000) return;
+    if (code !== bv.iv) shareInterval(bv, code, { toChart: true });
+  }
+
   // ── 3. State ──────────────────────────────────────────────────────────────────────────────────
 
   const SYNC_DEBOUNCE_MS = 150;
@@ -155,6 +291,8 @@
   const REATTACH_MAX = 6;
   const REATTACH_COOLDOWN_MS = 5000;
   const TITLE_SETTLE_MS = 1000; // an instrument read from the title must hold this long before we act on it
+  const WAITING_SYNC_MS = 30; // waiting for the site's chart: cover it within a couple of frames of it appearing
+  const NAV_COVER_MS = 2500; // after an in-page navigation, how long a page still being worked out stays covered
   const THEME_BG = { dark: '#101014', light: '#ffffff' };
 
   // What the overlay shows: chart.html ('widget'/'native' modes) or the Pro view ('pro' mode).
@@ -181,6 +319,8 @@
     overlayAttachedKey: null, // key the overlay last sat in a host for (detects page removals)
     pill: null,
     pillKind: null, // 'hidden' | 'unsupported'
+    shownChart: false, // a chart of ours was on this page (the cover may then go up before the site's chart mounts)
+    navAt: 0, // ms of the last in-page navigation
   };
 
   const userHidden = new Set(); // keys where the user clicked "Original"
@@ -368,6 +508,18 @@
       state.bv.phase = 'loading';
     }
     if (state.shell) applyShellTheme(state.shell);
+  }
+
+  // The overlay over `host` without new content (see sync: an instrument still settling). A chart of
+  // another instrument is taken out (the tabs row stays), so the cover never shows the wrong market.
+  function coverHost(host, key) {
+    const shownKey = state.bv ? state.bv.key : state.frameKey;
+    if (shownKey && shownKey !== key) clearOverlayContent(state.view === VIEW_PRO ? VIEW_PRO : null);
+    claimHost(host);
+    if (!state.overlay) state.overlay = createOverlay();
+    const bg = themeBg();
+    if (state.overlay.style.background !== bg) state.overlay.style.background = bg;
+    if (state.overlay.parentNode !== host) moveInto(host, state.overlay);
   }
 
   // Empties the overlay (keeps the pro view's tabs row when the next content is a pro view too).
@@ -771,7 +923,8 @@
     const bv = state.bv;
     if (!bv || bv.phase === 'gone') return;
     if (view === 'advanced' && !bv.tvFrame) {
-      bv.tvFrame = viewFrame(chartSrc(bv.parsed) + '&force=widget&bare=1');
+      bv.tvFrameIv = widgetInterval(bv.iv);
+      bv.tvFrame = viewFrame(chartSrc(bv.parsed) + '&force=widget&bare=1' + (bv.tvFrameIv ? `&iv=${bv.tvFrameIv}` : ''));
       sh.chartPane.append(bv.tvFrame);
     }
     if (view === 'depth' && !bv.depthFrame && bv.resolved) {
@@ -885,6 +1038,10 @@
       frame: null, // fallback chart.html
       tvFrame: null, // Advanced view: chart.html forced to its widget mode, without its header
       depthFrame: null, // Depth view: depth.html (only while that view is shown: it streams the order book)
+      iv: null, // the Pro chart's interval (shared with the site's chart)
+      siteIv: null, // the site's chart's interval when last read
+      tvFrameIv: null, // the interval the Advanced view was opened at
+      ivPending: null, // an interval for pro.html that came before its 'ready'
       resolved: null, // { symbol, category, priceDecimals, volumeDecimals, … }
       tvSymbol: '',
       error: '',
@@ -1051,12 +1208,24 @@
       vd: String(resolved.volumeDecimals),
     });
     if (resolved.tickSize) q.set('ts', resolved.tickSize);
+    q.set('mirror', '1');
+    const iv = readSiteInterval();
+    if (iv) q.set('iv', iv);
     return chrome.runtime.getURL('pro.html') + '?' + q;
   }
 
   // The chart itself: pro.html in an iframe (created once per instrument, so it loads once).
-  function loadChart(bv) {
+  // The Pro chart opens at the site chart's interval, so it waits (up to SITE_IV_WAIT_MS) for that chart to show
+  // its interval; without it, it opens at the saved one and follows the site's chart once it is there.
+  const SITE_IV_WAIT_MS = 2500;
+  function loadChart(bv, waited = 0) {
     bv.phase = 'loading';
+    if (!readSiteInterval() && waited < SITE_IV_WAIT_MS) {
+      bv.timer = setTimeout(guard(() => {
+        if (state.bv === bv && bv.phase === 'loading' && !bv.chart) loadChart(bv, waited + 100);
+      }), 100);
+      return;
+    }
     const f = createFrame(chartPageSrc(bv.resolved), ATTR_CHART);
     bv.host.append(f);
     bv.chart = f;
@@ -1098,6 +1267,7 @@
 
   function sync() {
     if (state.dead || !state.ready) return;
+    if (location.href !== state.href) state.navAt = Date.now();
     state.href = location.href;
     state.title = document.title;
 
@@ -1118,6 +1288,21 @@
       if (!host && state.host && state.host.isConnected && !visibleRect(state.host)) host = state.host;
     }
 
+    // While an instrument read from the page title settles (an SPA move to a page without one in its address,
+    // e.g. spot → futures from the site's menu), the site's own chart would show for about a second: our
+    // overlay covers it meanwhile (still showing the previous chart, or empty), and the chart follows.
+    // Likewise right after an in-page navigation away from a chart of ours (spot ⇄ futures from the site's menu):
+    // the next page's chart box is covered as soon as it appears, before the site's chart mounts in it, and
+    // while the page's instrument can't be read yet (the title still the previous page's). Not on a first page
+    // load, whose server-rendered chart box must stay untouched until the site has hydrated it.
+    const justNavigated = state.shownChart && Date.now() - state.navAt < NAV_COVER_MS;
+    let cover = null;
+    if (wanted && !settled && !userHidden.has(key) && !unsupported.has(key)) {
+      cover = findChartHost({ early: true }) || (state.host && state.host.isConnected ? state.host : null);
+    } else if (justNavigated && s.enabled && site && (!parsed || (wanted && !host)) && !userHidden.has(key) && !unsupported.has(key)) {
+      cover = findChartHost({ early: true });
+    }
+
     let want = 'none'; // 'chart' | 'hidden' | 'unsupported' | 'none'
     if (host) {
       if (unsupported.has(key)) want = unsupportedPillVisible(key) ? 'unsupported' : 'none';
@@ -1128,6 +1313,10 @@
     if (want === 'chart') {
       removePill();
       attachOverlay(host, parsed, key);
+      state.shownChart = true;
+    } else if (cover) {
+      removePill();
+      coverHost(cover, key);
     } else {
       removeOverlay();
       if (want === 'none') removePill();
@@ -1193,7 +1382,7 @@
     if (state.phase === 'attached') {
       // Steady state: only our own nodes (or the host) disappearing matters; the poll tick
       // re-validates everything else twice a second.
-      if (needsRepair()) scheduleSync();
+      if (needsRepair()) scheduleSync(WAITING_SYNC_MS); // e.g. the page navigated away under it: cover the next one fast
       return;
     }
     if (state.phase !== 'waiting') return; // idle: nothing on the page can change the outcome
@@ -1203,7 +1392,7 @@
       let ours = true;
       for (const n of r.addedNodes) if (!isOwnRoot(n)) { ours = false; break; }
       if (ours) for (const n of r.removedNodes) if (!isOwnRoot(n)) { ours = false; break; }
-      if (!ours) return scheduleSync();
+      if (!ours) return scheduleSync(WAITING_SYNC_MS);
     }
   }
 
@@ -1218,6 +1407,7 @@
   function tick() {
     if (!extensionAlive()) return teardown('extension was reloaded or removed');
     if (location.href !== state.href) return scheduleSync(0); // SPA navigation (pushState)
+    followSiteInterval();
     // While a chart is wanted, re-validate host choice, host styles and visibility (charts can grow
     // from 0x0 to full size, or be swapped, without a childList mutation we would notice).
     if (state.phase !== 'idle') scheduleSync(0);
@@ -1237,8 +1427,16 @@
     if (bv && bv.chart && event.source === bv.chart.contentWindow) {
       const d = event.data;
       if (!d || typeof d !== 'object' || d.source !== 'tl-chart') return;
-      if (d.type === 'ready') onChartReady(bv);
-      else if (d.type === 'failed') fallbackBv(bv, `the chart page failed: ${str(d.reason, 200) || 'unknown reason'}`);
+      if (d.type === 'ready') {
+        const pending = bv.ivPending;
+        bv.ivPending = null;
+        if (typeof d.interval === 'string' && TL.TV_INTERVALS.some((i) => i.code === d.interval)) bv.iv = d.interval;
+        onChartReady(bv);
+        if (pending && pending !== bv.iv) shareInterval(bv, pending, { toChart: true });
+        followSiteInterval();
+      } else if (d.type === 'interval' && TL.TV_INTERVALS.some((i) => i.code === d.code)) {
+        shareInterval(bv, d.code, { toSite: true });
+      } else if (d.type === 'failed') fallbackBv(bv, `the chart page failed: ${str(d.reason, 200) || 'unknown reason'}`);
       return;
     }
     const frame = state.frame;
@@ -1387,7 +1585,9 @@
     window.addEventListener('message', onWindowMessageGuarded);
     chrome.runtime.onMessage.addListener(onRuntimeMessage);
     TL.onSettingsChanged(guard((settings) => {
+      const ivPicked = settings.tvInterval !== state.settings.tvInterval;
       state.settings = settings;
+      if (ivPicked && state.bv) shareInterval(state.bv, settings.tvInterval, { toChart: true, toSite: true }); // the popup's interval list
       renderChartView(); // Standard / Advanced / Depth chosen here or in another tab
       syncNow(); // turning the extension off restores the original chart at once
     }));

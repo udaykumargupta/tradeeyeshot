@@ -214,11 +214,11 @@ ${SCOPE} #main-class-div > div:first-child .tw-rounded-lg {
   background: transparent !important; border-color: transparent !important; border-radius: 0 !important;
   height: auto !important; padding: 0 1px !important; font-size: 14px !important; font-weight: 500 !important;
   color: var(--tl-look-text2) !important; box-shadow: inset 0 -2px 0 transparent;
-  text-transform: lowercase;
-  display: block !important; line-height: 52px !important; /* a block, so ::first-letter applies */
+  /* as tall as the row the site gives the switch (53 px on futures, 24 px on spot), the label centred and on
+     one line, as wide as its label: the orange bar then sits right under the label on both */
+  display: flex !important; align-items: center !important; align-self: stretch !important; flex: none !important;
+  white-space: nowrap !important; line-height: normal !important;
 }
-/* its labels are written in capitals: sentence case instead */
-${SCOPE} #main-class-div > div:first-child .tw-rounded-lg::first-letter { text-transform: uppercase; }
 ${SCOPE} #main-class-div > div:first-child .tw-rounded-lg:is([class*="tw-bg-gold"], [class*="tw-bg-\\[\\#"], [class*="tw-bg-pro-gold"]) {
   color: ${c(B.text)} !important; box-shadow: inset 0 -2px 0 var(--tl-look-accent);
 }

@@ -31,9 +31,13 @@ const query = new URLSearchParams(location.search);
 const FORCED_MODE = query.get('force') === 'widget' ? 'widget' : null;
 if (query.get('bare') === '1') document.documentElement.setAttribute('data-bare', '');
 
-// Settings as this page uses them (the forced mode wins over the stored one).
+// Pro mode's Advanced view opens at the interval the Pro chart and the trading page's chart share (iv=).
+const PAGE_INTERVAL = FORCED_MODE && TL.INTERVALS.some((i) => i.code === query.get('iv')) ? query.get('iv') : null;
+
+// Settings as this page uses them (the forced mode and the page's interval win over the stored ones).
 function effective(s) {
-  return FORCED_MODE ? { ...s, mode: FORCED_MODE } : s;
+  if (!FORCED_MODE) return s;
+  return PAGE_INTERVAL ? { ...s, mode: FORCED_MODE, interval: PAGE_INTERVAL } : { ...s, mode: FORCED_MODE };
 }
 
 const page = {

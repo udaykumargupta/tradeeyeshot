@@ -51,7 +51,7 @@ TradeEyeShot: a pro chart with drawing tools, a depth view and a pro theme for c
 
 **Graphics** (in `store/images/`, made by `node tools/store-shots.mjs`):
 - Store icon: `icons/icon128.png` (128 × 128)
-- Screenshots (1280 × 800): `screenshot-1-chart.png` … `screenshot-4-popup.png`
+- Screenshots (1280 × 800): `screenshot-1-chart.png` … `screenshot-5-data.png`
 - Small promo tile (440 × 280): `promo-small-440x280.png`
 - Marquee (1400 × 560, optional): `promo-marquee-1400x560.png`
 

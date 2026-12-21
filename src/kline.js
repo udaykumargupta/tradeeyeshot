@@ -298,7 +298,15 @@ function readMarket() {
     volumeDecimals: int(q.get('vd'), 2),
     tickSize: tickOf(q.get('ts')), // the price step (BTCUSDT 0.10 while it prints 2 decimals); null = unknown
     key: `${category}:${symbol}`,
+    // mirror=1: on a trading page, whose own chart interval this chart shares (the content script sends the
+    // page's interval, iv= is the first one). The interval is then this tab's, not a stored setting.
+    mirror: q.get('mirror') === '1',
+    iv: isPageInterval(q.get('iv')) ? q.get('iv') : null,
   };
+}
+
+function isPageInterval(code) {
+  return typeof code === 'string' && TL.TV_INTERVALS.some((i) => i.code === code);
 }
 
 // The price step: the instrument's tick size, else one unit of the last printed decimal.
@@ -320,6 +328,8 @@ async function loadTickSize() {
 
 const market = readMarket();
 let settings = TL.mergeSettings(null);
+// Mirror mode: this tab's interval (the trading page's chart's, or the one picked here); null = the stored one.
+let pageInterval = market && market.mirror ? market.iv : null;
 let view = null; // what the chart shows, derived from settings (viewOf)
 
 function viewOf(s) {
@@ -329,11 +339,25 @@ function viewOf(s) {
     theme: s.theme === 'light' ? 'light' : 'dark',
     source,
     secondsOk,
-    interval: s.tvInterval === '1S' && !secondsOk ? '1' : s.tvInterval, // 1s: perpetual last price only
+    interval: ivOf(pageInterval || s.tvInterval, secondsOk), // 1s: perpetual last price only
     chartType: CHART_TYPES[s.tvChartType] ? s.tvChartType : 1,
     showMark: market.linear && source === 'last' && !!s.showMark,
     pinned: [...s.tvPinned],
   };
+}
+
+function ivOf(code, secondsOk) {
+  return code === '1S' && !secondsOk ? '1' : code;
+}
+
+// Mirror mode: the trading page's chart changed interval (or reported it for the first time).
+function onPageMessage(e) {
+  if (!market || !market.mirror || e.source !== window.parent) return;
+  const d = e.data;
+  if (!d || typeof d !== 'object' || d.source !== 'tl-content' || d.type !== 'interval' || !isPageInterval(d.code)) return;
+  if (d.code === pageInterval) return;
+  pageInterval = d.code;
+  applySettings(settings);
 }
 
 function seriesLabel() {
@@ -5424,6 +5448,12 @@ let saveChain = Promise.resolve();
 function savePrefs(patch) {
   const clean = TL.sanitizePatch(patch, PREF_KEYS);
   if (!Object.keys(clean).length) return;
+  // Mirror mode: picked here, the interval is this tab's at once (and the page sets its own chart to it); it is
+  // also saved as the user's choice, as before (the popup shows it, other tabs' charts and pages follow it).
+  if (market.mirror && 'tvInterval' in clean) {
+    pageInterval = clean.tvInterval;
+    postToParent({ type: 'interval', code: pageInterval });
+  }
   applySettings(TL.mergeSettings(Object.assign({}, settings, clean)));
   pendingSaves++;
   saveChain = saveChain
@@ -5672,6 +5702,7 @@ async function start() {
   }), true);
   document.addEventListener('fullscreenchange', guard(onFullscreenChange));
   TL.onSettingsChanged(guard(onStoredSettings));
+  window.addEventListener('message', guard(onPageMessage));
   onChartSettingsChanged(guard(onStoredChartSettings));
   store.onChange(market.key, guard(onStoredLayout));
   // Leaving (tab closed, reload, the chart frame removed when the pair changes): pending saves are
@@ -5705,7 +5736,7 @@ async function start() {
     jump: () => ({ past: jump.past, loading: jump.loading, next: !!jump.next, seq: jump.seq }), gen: () => gen, goTo: (t, t2) => goTo({ t, t2 }), openGoto,
     series: () => ({ n: series.raw.length, first: series.raw.length ? series.raw[0].time : null, last: series.raw.length ? series.raw[series.raw.length - 1].time : null }),
     toLatest: () => !!ui.toLatest && !ui.toLatest.hidden, catalog: INDICATORS.map((d) => ({ name: d.name, short: d.short, cat: d.cat, main: d.main, custom: d.custom, def: d.def })) };
-  postToParent({ type: 'ready', symbol: market.symbol, category: market.category });
+  postToParent({ type: 'ready', symbol: market.symbol, category: market.category, interval: pageInterval || settings.tvInterval });
 }
 
 start().catch((e) => {

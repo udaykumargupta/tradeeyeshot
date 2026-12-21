@@ -95,11 +95,26 @@ try {
   check('rows 22 px with a 2 px gap (24 px pitch)', all.every((r) => r.h === 22) && on.buy.rows.slice(1).every((r, i) => near(r.y - on.buy.rows[i].y, 24, 0.5)), all.map((r) => r.h));
   check('as many rows per side as fit (the site renders 10)', on.sell.rows.length === Math.min(10, fits(on)) && on.buy.rows.length === Math.min(10, fits(on)), [on.sell.rows.length, on.buy.rows.length, fits(on)]);
   const totalsOk = (rows) => { let c = 0; return rows.every((r) => { c += n3(r.qty); return near(n3(strip(r.total)), c, 0.0015); }); };
-  check('Total column = running total of the sizes from the middle outwards', totalsOk(on.sell.rows) && totalsOk(on.buy.rows), on.buy.rows.slice(0, 3).map((r) => [r.qty, r.total]));
-  const maxCum = Math.max(...on.sell.rows.map((r) => n3(strip(r.total))), ...on.buy.rows.map((r) => n3(strip(r.total))));
-  check('depth bars on one scale: running total and level size, as a share of the largest total on screen',
-    all.every((r) => near(r.cumW, (n3(strip(r.total)) / maxCum) * r.w, 1.5)) && all.every((r) => near(r.lvlW, (n3(r.qty) / maxCum) * r.w, 1.5)),
-    all.slice(0, 3).map((r) => [r.cumW, r.lvlW, r.w, r.qty, r.total]));
+  // Our totals and bars are redrawn at most every 100 ms (by design); the site's sizes change in between on a
+  // busy book. A check about them takes the first of up to 12 readings (120 ms apart) where they agree.
+  const settledSnap = async (ok, first) => {
+    let sn = first || (await snap());
+    for (let i = 0; i < 11 && !ok(sn); i++) {
+      await sleep(120);
+      sn = await snap();
+    }
+    return sn;
+  };
+  const tot = await settledSnap((sn) => totalsOk(sn.sell.rows) && totalsOk(sn.buy.rows), on);
+  check('Total column = running total of the sizes from the middle outwards', totalsOk(tot.sell.rows) && totalsOk(tot.buy.rows), tot.buy.rows.slice(0, 3).map((r) => [r.qty, r.total]));
+  const barsOk = (sn) => {
+    const rows = [...sn.sell.rows, ...sn.buy.rows];
+    const maxCum = Math.max(...rows.map((r) => n3(strip(r.total))));
+    return rows.every((r) => near(r.cumW, (n3(strip(r.total)) / maxCum) * r.w, 1.5)) && rows.every((r) => near(r.lvlW, (n3(r.qty) / maxCum) * r.w, 1.5));
+  };
+  const bs = await settledSnap(barsOk, on);
+  check('depth bars on one scale: running total and level size, as a share of the largest total on screen', barsOk(bs),
+    [...bs.sell.rows, ...bs.buy.rows].slice(0, 3).map((r) => [r.cumW, r.lvlW, r.w, r.qty, r.total]));
   check('bar colours: the theme\'s red / green, running total 16 %, level 20 % / 22 %',
     on.sell.rows.every((r) => r.cumBg === 'rgba(246, 54, 73, 0.16)' && r.lvlBg === 'rgba(246, 54, 73, 0.2)') && on.buy.rows.every((r) => r.cumBg === 'rgba(6, 193, 103, 0.16)' && r.lvlBg === 'rgba(6, 193, 103, 0.22)'),
     [on.sell.rows[0].cumBg, on.sell.rows[0].lvlBg, on.buy.rows[0].cumBg, on.buy.rows[0].lvlBg]);
@@ -107,7 +122,9 @@ try {
   check('Depth switch slides (background-position transition) and bars ease to new sizes like the site\'s', /background-position/.test(on.switchTransition) && /width/.test(on.barTransition), [on.switchTransition, on.barTransition]);
   check('a fourth view button (side by side), faded while not chosen', on.viewButton && on.viewButton.opacity === '0.4' && /svg/.test(on.viewButton.bg), on.viewButton);
   check('middle row: 40 px, last price 16px/600 with an up or down arrow', on.mid.h === 40 && on.mid.priceFont === '16px 600' && /svg/.test(on.mid.arrow), on.mid);
-  check('middle row: flag and the mark price from the site\'s ticker, orange with a dashed underline', strip(on.mid.mark) === on.tickerMark && /svg/.test(on.mid.flag) && /dashed/.test(on.mid.markBorder) && /255, 156, 46/.test(on.mid.markBorder), [on.mid.mark, on.tickerMark, on.mid.markBorder]);
+  // the mark price follows the site's ticker with our ≤100 ms redraw: the first agreeing reading within 1.3 s
+  const mk = await settledSnap((sn) => strip(sn.mid.mark) === sn.tickerMark, on);
+  check('middle row: flag and the mark price from the site\'s ticker, orange with a dashed underline', strip(mk.mid.mark) === mk.tickerMark && /svg/.test(mk.mid.flag) && /dashed/.test(mk.mid.markBorder) && /255, 156, 46/.test(mk.mid.markBorder), [mk.mid.mark, mk.tickerMark, mk.mid.markBorder]);
 
   // hover the third bid row: rows 1-3 highlighted, the card shows their sums
   // The site shows promo cards fixed over the right of the page: hide them (test only) so the pointer reaches the book
@@ -119,13 +136,23 @@ try {
   await shot('look-book-hover');
   const hl = hv.buy.rows.map((r) => r.hover);
   check('hover: rows from the middle to the pointer highlighted (rgba(192,210,231,.12)), the rest not', hl.slice(0, 3).every((c) => c === 'rgba(192, 210, 231, 0.12)') && hl.slice(3).every((c) => c === 'rgba(0, 0, 0, 0)') && hv.sell.rows.every((r) => r.hover === 'rgba(0, 0, 0, 0)'), hl);
-  const three = hv.buy.rows.slice(0, 3);
-  const sumB = three.reduce((a, r) => a + n3(r.qty), 0);
-  const sumQ = three.reduce((a, r) => a + n3(r.qty) * n3(r.price), 0);
-  const tipNums = hv.tip ? hv.tip.text.split('\n').map((l) => n3(l.split(/\t|  +/).pop())) : [];
-  check('hover card: Avg. Price, Sum BTC and Sum USDT of those rows, left of the book', hv.tip && hv.tip.shown && /Avg\. Price/.test(hv.tip.text) && /Sum BTC/.test(hv.tip.text) && /Sum USDT/.test(hv.tip.text) &&
-    hv.tip.text.match(/[\d,]+\.\d+/g).map(n3).some((v) => near(v, sumB, 0.0015)) && hv.tip.text.match(/[\d,]+\.\d+/g).map(n3).some((v) => near(v, sumQ, 0.02 + sumQ * 1e-6)) &&
-    hv.tip.rect[0] + hv.tip.rect[2] <= hv.rects.book[0], { tip: hv.tip, sumB, sumQ, tipNums });
+  // The card is redrawn with the book, at most every 100 ms by design, so it can trail the rows by one
+  // update on a busy book: the check takes the first of up to 12 readings (120 ms apart) where both agree.
+  const tipAgrees = (sn) => {
+    const three = sn.buy.rows.slice(0, 3);
+    const sumB = three.reduce((a, r) => a + n3(r.qty), 0);
+    const sumQ = three.reduce((a, r) => a + n3(r.qty) * n3(r.price), 0);
+    const nums = sn.tip && sn.tip.text ? (sn.tip.text.match(/[\d,]+\.\d+/g) || []).map(n3) : [];
+    const ok = !!(sn.tip && sn.tip.shown && /Avg\. Price/.test(sn.tip.text) && /Sum BTC/.test(sn.tip.text) && /Sum USDT/.test(sn.tip.text) &&
+      nums.some((v) => near(v, sumB, 0.0015)) && nums.some((v) => near(v, sumQ, 0.02 + sumQ * 1e-6)) && sn.tip.rect[0] + sn.tip.rect[2] <= sn.rects.book[0]);
+    return { ok, tip: sn.tip, sumB, sumQ };
+  };
+  let tipCheck = tipAgrees(hv);
+  for (let i = 0; i < 11 && !tipCheck.ok; i++) {
+    await sleep(120);
+    tipCheck = tipAgrees(await snap());
+  }
+  check('hover card: Avg. Price, Sum BTC and Sum USDT of those rows, left of the book', tipCheck.ok, tipCheck);
   const hit = await page.eval(`(() => { const e = document.elementFromPoint(${target.x + 40}, ${target.y + 11}); return !!(e && e.closest('#orderbook-buy > div')); })()`);
   check('the pointer still lands on the site\'s own row (clicks reach the site)', hit);
   await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 500 });
@@ -136,8 +163,9 @@ try {
   const clickHeaderSwitch = () => page.eval(`(() => { const w = document.querySelector('#orderbook-sell, #orderbook-buy').parentElement.parentElement; w.children[2].lastElementChild.click(); return true; })()`);
   await clickHeaderSwitch();
   await sleep(1500);
-  const amt = await snap();
-  check('Amount (site switch): labels Value(USDT) | Total(USDT), totals in USDT with 2 decimals', amt.labels.join('|') === '"Price(USDT)"|"Value(USDT)"|"Total(USDT)"' && amt.buy.rows.every((r) => /\.\d{2}"$/.test(r.total)) && totalsOk(amt.buy.rows), [amt.labels, amt.buy.rows.slice(0, 2).map((r) => [r.qty, r.total])]);
+  const amtOk = (sn) => sn.labels.join('|') === '"Price(USDT)"|"Value(USDT)"|"Total(USDT)"' && sn.buy.rows.every((r) => /\.\d{2}"$/.test(r.total)) && totalsOk(sn.buy.rows);
+  const amt = await settledSnap(amtOk);
+  check('Amount (site switch): labels Value(USDT) | Total(USDT), totals in USDT with 2 decimals', amtOk(amt), [amt.labels, amt.buy.rows.slice(0, 2).map((r) => [r.qty, r.total])]);
   await clickHeaderSwitch();
   await sleep(800);
 
@@ -148,8 +176,19 @@ try {
   const dep = await snap();
   await shot('look-book-depth');
   check('Depth on (site switch): its column labelled Total(BTC), the extra column empty, switch orange', dep.labels[1] === '"Total(BTC)"' && dep.labels[2] === '""' && [...dep.sell.rows, ...dep.buy.rows].every((r) => r.total === '""') && /255, 156, 46/.test(dep.depthBg), [dep.labels, dep.depthBg]);
-  const depMax = Math.max(...[...dep.sell.rows, ...dep.buy.rows].map((r) => n3(r.qty)));
-  check('Depth on: bars still running total + level, from the site\'s running totals', [...dep.sell.rows, ...dep.buy.rows].every((r) => near(r.cumW, (n3(r.qty) / depMax) * r.w, 1.5)), dep.buy.rows.slice(0, 2).map((r) => [r.cumW, r.qty, r.w]));
+  // Bars are redrawn at most every 100 ms (by design), the site's numbers change in between on a busy book: the
+  // first of up to 12 readings (120 ms apart) where every bar matches its row counts.
+  const barsAgree = (sn) => {
+    const rows = [...sn.sell.rows, ...sn.buy.rows];
+    const max = Math.max(...rows.map((r) => n3(r.qty)));
+    return { ok: rows.every((r) => near(r.cumW, (n3(r.qty) / max) * r.w, 1.5)), rows: sn.buy.rows.slice(0, 2).map((r) => [r.cumW, r.qty, r.w]) };
+  };
+  let barCheck = barsAgree(dep);
+  for (let i = 0; i < 11 && !barCheck.ok; i++) {
+    await sleep(120);
+    barCheck = barsAgree(await snap());
+  }
+  check('Depth on: bars still running total + level, from the site\'s running totals', barCheck.ok, barCheck.rows);
   await clickDepth();
   await sleep(800);
 
