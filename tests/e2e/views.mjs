@@ -55,7 +55,7 @@ try {
   const snap = () => page.eval(SNAP);
 
   const s0 = await snap();
-  check('tabs row: Standard | Advanced | Depth, 12 px, Standard chosen (orange), the others grey', s0.views.map((v) => v.label).join('|') === 'Standard|Advanced|Depth' && s0.views.every((v) => v.size === '12px') && s0.views[0].on && s0.views[0].color === 'rgb(255, 156, 47)' && s0.views.slice(1).every((v) => !v.on && v.color === 'rgb(106, 110, 114)'), s0.views);
+  check('tabs row: Standard | TradeView | Depth, 12 px, TradeView (the Pro chart) chosen (orange), the others grey', s0.views.map((v) => v.label).join('|') === 'Standard|TradeView|Depth' && s0.views.every((v) => v.size === '12px') && s0.views[1].on && s0.views[1].color === 'rgb(255, 156, 47)' && [s0.views[0], s0.views[2]].every((v) => !v.on && v.color === 'rgb(106, 110, 114)'), s0.views);
   check('Standard: the Pro chart shows, no other view loaded', s0.standardShown && s0.frames.length === 0, s0);
 
   // Depth

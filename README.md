@@ -8,7 +8,7 @@ the page is exactly as it was, with no reload.
 - Three chart types:
   - **Pro (default)**: a full trading chart with a tabs row (Chart, Overview, Data, Feed), interval bar and toolbar,
     drawing tools, indicators, custom formulas, templates, bar replay, a Volume pane and an orange mark-price line, on
-    live public market data. Its Chart tab also has **Standard / Advanced / Depth** views. Your drawings, indicators
+    live public market data. Its Chart tab also has **Standard / TradeView / Depth** views. Your drawings, indicators
     and scale mode are saved per symbol.
   - **Advanced**: an embedded widget chart of the same market.
   - **Native (LTP + mark price)**: a light built-in chart: last-traded-price candles, volume and an orange mark-price
@@ -55,10 +55,10 @@ Every change saves immediately, syncs through your Chrome profile and applies to
   pairs, until you reload the page. **Original** (right) hides the Pro chart for this pair and shows the site's chart
   until you reload the page. A small **Show Pro chart** pill then appears at the chart's top right. Click it (or the
   popup button) to switch back.
-- **Standard | Advanced | Depth** (right of the tabs, on the Chart tab; the chosen one is orange and is remembered):
-  - **Standard**: the Pro chart described below.
-  - **Advanced**: the embedded widget chart of the same market, with the widget's own tools. Once opened it stays
+- **Standard | TradeView | Depth** (right of the tabs, on the Chart tab; the chosen one is orange and is remembered):
+  - **Standard**: the embedded widget chart of the same market, with the widget's own tools. Once opened it stays
     loaded, so switching back and forth is instant.
+  - **TradeView** (the default): the Pro chart described below.
   - **Depth**: the depth chart of the market's order book (200 levels a side, live from the public stream): bids left
     of the mid price, asks right, each as its running total stepped at every price, the mid price at the top, sizes on
     the right and prices along the bottom. Hovering shows the price and the running totals in the coin and in USDT
@@ -310,7 +310,7 @@ shows).
   sits on the page and, for the Pro theme, the page's styles and visible order book. It never writes to the site's own
   storage.
 - The only network traffic is **public market data** from the hosts in `src/market.js` (REST, WebSocket and their
-  fallbacks) and, in the Advanced view, the **widget chart**. The chart libraries are bundled.
+  fallbacks) and, in the Standard view, the **widget chart**. The chart libraries are bundled.
 - Permissions:
   - `storage`, for your settings, saved Pro-mode drawings/layouts and the instrument-list cache;
   - `activeTab`, so the popup can see the current tab's address when you open it (to tell a supported tab that needs a
@@ -389,7 +389,7 @@ Third-party components, bundled unmodified under their licenses (their notices m
   the Native chart (`vendor/chart-light.min.js`).
 - **Inter**, Copyright The Inter Project Authors, [SIL Open Font License 1.1](vendor/fonts/Inter-OFL.txt) — the UI font
   (`vendor/fonts/inter-latin-{400,500,600}-normal.woff2`).
-- The Advanced view embeds a free public chart widget, shown with its own branding.
+- The Standard view embeds a free public chart widget, shown with its own branding.
 
 TradeEyeShot is an independent project, not affiliated with any exchange, trading site or library author.
 

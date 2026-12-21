@@ -27,8 +27,8 @@ TradeEyeShot: a pro chart with drawing tools, a depth view and a pro theme for c
 > • Your drawings, indicators and layout are saved per symbol
 >
 > VIEWS
-> • Standard: the Pro chart
-> • Advanced: an embedded widget chart of the same market
+> • Standard: an embedded widget chart of the same market
+> • TradeView: the Pro chart
 > • Depth: a live depth chart of the order book, with running totals on hover
 > • Overview and Data tabs: contract details, funding rates, open interest and long/short ratio
 >
@@ -70,7 +70,7 @@ depth view) over a supported trading page's own chart, and can restyle that page
 | Host permission: market data API | Reads public market data (candles, instruments, tickers, funding) for the chart. No user data is sent. |
 | Content script on the trading site | Reads the trading pair from the page address, lays the extension's chart over the page's chart, and applies the optional theme. It never reads account data and never clicks or trades. |
 
-**Remote code:** No. All JavaScript is bundled in the package. (The Advanced view shows a third-party chart
+**Remote code:** No. All JavaScript is bundled in the package. (The Standard view shows a third-party chart
 widget inside an iframe: web content in a frame, not code run by the extension.)
 
 **Data usage:** collects none of the listed data types. Certify all three statements (not sold or transferred,
@@ -86,7 +86,7 @@ not used for unrelated purposes, not used for creditworthiness).
 ## Notes for the reviewer (private to Google)
 
 > No account or login is needed. Open a futures page of the supported site, e.g. the BTC perpetual page, and the
-> TradeEyeShot chart covers the page's chart (tabs Chart / Overview / Data / Feed; views Standard / Advanced /
+> TradeEyeShot chart covers the page's chart (tabs Chart / Overview / Data / Feed; views Standard / TradeView /
 > Depth on the right). The popup (toolbar icon) has the settings and a status card. The page theme can be turned
 > off in the popup. The extension only reads public market data and never touches the user's account.
 

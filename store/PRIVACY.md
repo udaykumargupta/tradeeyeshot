@@ -25,7 +25,7 @@ store remotely, sell or share any personal data.
 - **Market data:** the chart loads public market data (candles, instruments, prices, order book) from a public
   market data API. These requests contain only market names and intervals; like any web request, the API
   provider sees your IP address.
-- **Advanced view:** when you open it, an embedded third-party chart widget is loaded in a frame, under that
+- **Standard view:** when you open it, an embedded third-party chart widget is loaded in a frame, under that
   provider's own terms.
 
 No other requests are made.

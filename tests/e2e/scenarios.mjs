@@ -2,7 +2,7 @@
 // throwaway profile, the real extension):
 //   - the Pro chart shares the interval of the site's own chart: it opens at it, an interval picked in the Pro
 //     chart (or the popup) is set on the site's chart, a change made on the site's chart (Original view) comes
-//     back, and the extension off/on, a reload, another coin, spot and the Advanced view all show that interval;
+//     back, and the extension off/on, a reload, another coin, spot and the Standard (widget) view all show that interval;
 //   - the site's chart never shows uncovered while ours loads: opening a page, a reload, spot ⇄ futures from
 //     the site's menu (measured every frame from the start of each page);
 //   - the spot page's order book tabs: on one line, the active tab's bar under its label.
@@ -102,11 +102,11 @@ try {
   await kf.eval(`(() => { const b = [...document.querySelectorAll('button,div,span')].find((e) => e.textContent.trim() === '5m' && e.offsetParent && !e.children.length); b.click(); return true; })()`);
   const a2 = await agree(page, 'BTCUSDT', '5');
   check('5m picked in the Pro chart → the site\'s chart is set to 5m', a2.ok, a2);
-  await tabsClick(page, 'Advanced');
+  await tabsClick(page, 'Standard'); // the widget chart
   await sleep(2500);
   const adv = await page.eval(`(() => { const f = [...document.querySelectorAll('[data-tl-view]')].find((x) => /force=widget/.test(x.src)); return f ? new URL(f.src).searchParams.get('iv') : null; })()`);
-  check('the Advanced view opens at the same interval (iv=5)', adv === '5', adv);
-  await tabsClick(page, 'Standard');
+  check('the Standard view (the widget chart) opens at the same interval (iv=5)', adv === '5', adv);
+  await tabsClick(page, 'TradeView'); // back to the Pro chart
   await sleep(800);
   await tabsClick(page, 'Original');
   await sleep(2000);

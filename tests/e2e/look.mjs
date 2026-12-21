@@ -77,6 +77,22 @@ try {
   const afterLt = await page.eval(SNAP);
   writeFileSync(`${OUT}${name}-on-clicked.png`, Buffer.from((await page.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   check('click Last trades (site control): it becomes the active tab', afterLt.lt && afterLt.lt.color === 'rgb(255, 255, 255)' && afterLt.ob && afterLt.ob.color === 'rgb(106, 110, 115)', { ob: afterLt.ob, lt: afterLt.lt });
+  // the coin picker (opened from the pair name, closed by it again): the theme's panel, search field, tabs and rows
+  const pairName = `(() => { const h = document.querySelector('#main-class-div > div:first-child h1'); const t = h && (h.closest('div[class*=cursor-pointer]') || h); if (!t) return false; t.click(); return true; })()`;
+  await page.eval(pairName);
+  await sleep(1500);
+  const pk = await page.eval(`(() => { const root = document.querySelector('div:has(> #futures-coin-list-search)'); if (!root) return null; const cs = (e) => e && getComputedStyle(e);
+    const tabs = root.children[1]; const active = tabs && tabs.querySelector('button span[class*="text-gold"]'); const other = tabs && [...tabs.querySelectorAll('button span')].find((x) => !/text-gold/.test(x.className));
+    const rows = [...root.querySelectorAll('div[class*="tw-h-14"][class*="cursor-pointer"]')]; const cur = rows.find((r) => /bg-gold-1000/.test(r.className)); const plain = rows.find((r) => !/bg-gold-1000/.test(r.className));
+    const chip = root.querySelector('[class*="tw-bg-pro-gold-1100"]');
+    return { panel: cs(root).backgroundColor, search: cs(root.querySelector('#futures-coin-list-search')).backgroundColor, input: cs(root.querySelector('#futures-coin-list-search input')).backgroundColor,
+      active: cs(active) && cs(active).color, other: cs(other) && cs(other).color, current: cur && cs(cur).backgroundColor, plain: plain && cs(plain).backgroundColor, line: plain && cs(plain).borderBottomColor,
+      chip: chip && [cs(chip).backgroundColor, cs(chip).color] }; })()`);
+  check('coin picker: dark panel, search field #222227, chosen tab white / others grey, current row in the hover tint, no row lines, soft orange leverage chip',
+    !!pk && pk.panel === 'rgb(16, 16, 20)' && pk.search === 'rgb(16, 16, 20)' && pk.input === 'rgb(34, 34, 39)' && pk.active === 'rgb(255, 255, 255)' && pk.other === 'rgb(106, 110, 115)' &&
+    pk.current === 'rgba(192, 210, 231, 0.12)' && pk.plain === 'rgba(0, 0, 0, 0)' && pk.line === 'rgba(0, 0, 0, 0)' && !!pk.chip && pk.chip[0] === 'rgba(255, 156, 46, 0.16)' && pk.chip[1] === 'rgb(255, 156, 46)', pk);
+  await page.eval(pairName);
+  await sleep(800);
   await click('#market');
   await click('#buy');
   await page.eval(`(() => { const t = [...document.querySelectorAll('body *')].find((e) => [...e.childNodes].some((n) => n.nodeType === 3 && /^order book$/i.test(n.textContent.trim()))); t && t.click(); return !!t; })()`);

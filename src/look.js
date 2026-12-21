@@ -228,6 +228,46 @@ ${SCOPE} #main-class-div > div:first-child :is(.tw-rounded-lg:has(+ .tw-rounded-
 ${SCOPE} #main-class-div > div:first-child .tw-rounded-lg:has(+ .tw-rounded-lg)::before { content: 'Order Book'; font-size: 14px; text-transform: none; }
 ${SCOPE} #main-class-div > div:first-child .tw-rounded-lg + .tw-rounded-lg::before { content: 'Recent Trades'; font-size: 14px; text-transform: none; }
 
+/* the coin picker (the list that opens from the pair name), futures and spot: one dark panel, the search box
+   as an input field, the tabs in grey with the chosen one white over the orange bar, plain column titles, no lines
+   between rows, the current and the hovered row in the theme's light hover tint, sub-texts and the "/USDT" part grey,
+   the leverage chip as a soft orange pill */
+${SCOPE} div:has(> #futures-coin-list-search),
+${SCOPE} #futures-coin-list-search,
+${SCOPE} div:has(> #futures-coin-list-search) > div:nth-child(2),
+${SCOPE} div.tw-block:has(> div > div > #coin_type_default),
+${SCOPE} div.tw-block:has(> div > div > #coin_type_default) > div:first-child,
+${SCOPE} div:has(> #coin_type_default),
+${SCOPE} div:has(> div > #sort-pair) { background-color: var(--tl-look-panel) !important; }
+${SCOPE} #futures-coin-list-search input,
+${SCOPE} div.tw-block:has(> div > div > #coin_type_default) div[class*="bg-[#2D3748]"] {
+  background-color: var(--tl-look-input) !important; border-color: var(--tl-look-input) !important; border-radius: 4px !important;
+}
+${SCOPE} #futures-coin-list-search input::placeholder,
+${SCOPE} div.tw-block:has(> div > div > #coin_type_default) input::placeholder { color: var(--tl-look-text2) !important; }
+${SCOPE} div:has(> #futures-coin-list-search) > div:nth-child(2),
+${SCOPE} div:has(> #coin_type_default) { border-bottom: 1px solid var(--tl-look-input) !important; }
+${SCOPE} div:has(> #futures-coin-list-search) > div:nth-child(2) button span { color: var(--tl-look-text2) !important; }
+${SCOPE} div:has(> #futures-coin-list-search) > div:nth-child(2) button span[class*="text-gold"],
+${SCOPE} [id^="coin_type_"][class*="border-gold"], ${SCOPE} [id^="coin_type_"][class*="border-gold"] p { color: ${c(B.text)} !important; }
+${SCOPE} [id^="coin_type_"]:not([class*="border-gold"]), ${SCOPE} [id^="coin_type_"]:not([class*="border-gold"]) p { color: var(--tl-look-text2) !important; }
+${SCOPE} #futures-coin-list-sort, ${SCOPE} div:has(> div > #sort-pair) { border-color: transparent !important; }
+${SCOPE} div:has(> #futures-coin-list-search) div[class*="tw-h-14"][class*="cursor-pointer"],
+${SCOPE} div.tw-block:has(> div > div > #coin_type_default) div[class*="tw-h-[46px]"][class*="cursor-pointer"] {
+  border-bottom-color: transparent !important; background-color: transparent !important;
+}
+${SCOPE} div:has(> #futures-coin-list-search) div[class*="tw-h-14"][class*="cursor-pointer"]:is([class*="bg-gold-1000"], :hover),
+${SCOPE} div.tw-block:has(> div > div > #coin_type_default) div[class*="tw-h-[46px]"][class*="cursor-pointer"]:is([class*="bg-gold-1000"], :hover) {
+  background-color: rgba(192, 210, 231, 0.12) !important;
+}
+${SCOPE} div:has(> #futures-coin-list-search) div[class*="tw-h-14"] [class*="tw-text-gray-"],
+${SCOPE} div.tw-block:has(> div > div > #coin_type_default) div[class*="tw-h-[46px]"] :is([class*="tw-text-gray-6"], [class*="4A5568"]) {
+  color: var(--tl-look-text2) !important;
+}
+${SCOPE} div:has(> #futures-coin-list-search) [class*="tw-bg-pro-gold-1100"] {
+  background-color: rgba(255, 156, 46, 0.16) !important; color: var(--tl-look-accent) !important;
+}
+
 /* order panel: Buy / Sell switch filled green or red, as in the Pro theme, order types as plain tabs */
 ${SCOPE} #future-side .tw-border-2 { border-color: transparent !important; background-color: var(--tl-look-input) !important; border-radius: 4px !important; }
 ${SCOPE} #future-side .tw-border-2 > span.tw-absolute { border-color: transparent !important; background-color: ${c(B.green)} !important; border-radius: 4px !important; }

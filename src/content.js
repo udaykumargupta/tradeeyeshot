@@ -643,9 +643,11 @@
   const FALLBACK_NOTE = 'Pro chart unavailable on this page — showing the widget chart';
   const UI_FONT = '"TL Inter",Inter,-apple-system,"system-ui",Roboto,Arial,sans-serif';
   const ATTR_VIEW_FRAME = 'data-tl-view'; // the Advanced and Depth views' iframes
+  // The Chart tab's views, in the order shown: the widget chart ("Standard"), the Pro chart ("TradeView", the
+  // default) and the depth chart. The ids are the stored chartView values (unchanged, so saved choices carry over).
   const CHART_VIEWS = [
-    ['standard', 'Standard'],
-    ['advanced', 'Advanced'],
+    ['advanced', 'Standard'],
+    ['standard', 'TradeView'],
     ['depth', 'Depth'],
   ];
   const TABS = [
@@ -677,7 +679,7 @@
     .tab:focus-visible, .orig:focus-visible { outline: 1px solid var(--tl-accent); outline-offset: 2px; }
     .spacer { flex: 1 1 auto; }
     .orig { align-self: center; padding: 3px 2px 3px 8px; font-size: 12px; font-weight: 500; line-height: 16px; }
-    /* Standard | Advanced | Depth: 12 px labels 16 px apart, the chosen one orange */
+    /* Standard | TradeView | Depth: 12 px labels 16 px apart, the chosen one orange */
     .views { display: flex; align-items: center; gap: 16px; margin-right: 8px; }
     .views[hidden] { display: none; }
     .view { all: unset; box-sizing: border-box; cursor: pointer; white-space: nowrap; color: var(--tl-off);
@@ -879,7 +881,7 @@
       b.tabIndex = on ? 0 : -1;
     }
     const chart = activeTab === 'chart';
-    sh.viewList.hidden = !chart; // Standard / Advanced / Depth belong to the Chart tab
+    sh.viewList.hidden = !chart; // Standard / TradeView / Depth belong to the Chart tab
     sh.chartPane.style.visibility = chart ? 'visible' : 'hidden';
     sh.panelPane.style.display = chart ? 'none' : 'block';
     if (chart) {
@@ -1588,7 +1590,7 @@
       const ivPicked = settings.tvInterval !== state.settings.tvInterval;
       state.settings = settings;
       if (ivPicked && state.bv) shareInterval(state.bv, settings.tvInterval, { toChart: true, toSite: true }); // the popup's interval list
-      renderChartView(); // Standard / Advanced / Depth chosen here or in another tab
+      renderChartView(); // Standard / TradeView / Depth chosen here or in another tab
       syncNow(); // turning the extension off restores the original chart at once
     }));
 
