@@ -430,7 +430,7 @@ try {
   sessionInfo.set(popup.sessionId, { url: 'popup', ext: true });
   await popup.waitFor(`!!globalThis.TL && document.readyState === 'complete'`, { timeout: 15000 });
   const settings0 = await popup.eval(`TL.loadSettings()`);
-  check('fresh profile: default mode is pro', settings0.mode === 'pro', settings0);
+  check('fresh profile: on, the Pro chart\'s defaults (no chart-type setting: the Pro chart is the extension)', settings0.enabled === true && settings0.tvInterval === '30' && settings0.chartView === 'standard' && !('mode' in settings0), settings0);
   const pset = (patch) => popup.eval(`TL.saveSettings(${JSON.stringify(patch)}).then((s) => s)`);
   const stored = () => popup.eval(`TL.loadSettings()`);
   const status = () => popup.eval(STATUS);
@@ -3095,7 +3095,7 @@ try {
   t0 = Date.now();
   r = await until(p7, `(() => { const s = ${SHELL}; return s.overlays === 0 && /Pro chart unavailable/.test(s.pill || '') ? s : null; })()`, 45000, 500);
   sh = r || (await p7.eval(SHELL));
-  check('chart page not answering (held paused) → the site\'s own chart back, with a "Pro chart unavailable" pill', held.length >= 1 && r && sh.charts.length === 0 && sh.hostStyle.every((v) => v === null || v === ''), `after ${ms(t0)}: ${JSON.stringify(sh)}`);
+  check('chart page not answering (held paused) → the site\'s own chart back, with a "Pro chart unavailable" pill', held.length >= 1 && r && sh.charts.length === 0 && !sh.coversChart, `after ${ms(t0)}: ${JSON.stringify(sh)}`);
   st = await status();
   check('… popup status: unavailable here, with the reason', st && st.status === 'unsupported' && /Pro chart unavailable on this page/.test(st.reason || ''), st);
   await sleep(1500);
