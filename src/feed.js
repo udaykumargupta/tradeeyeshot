@@ -190,7 +190,9 @@ function createLimiter(max, gapMs) {
 function klineBar(d) {
   if (!isObj(d)) return null;
   const bar = { time: Number(d.start), open: +d.open, high: +d.high, low: +d.low, close: +d.close, volume: +d.volume };
-  return Object.values(bar).every(Number.isFinite) ? bar : null;
+  if (!Object.values(bar).every(Number.isFinite)) return null;
+  bar.turnover = Number.isFinite(+d.turnover) ? +d.turnover : 0; // the quote currency's volume
+  return bar;
 }
 
 function tradeEvent(t) {
@@ -211,6 +213,7 @@ const flatBar = (time, price) => ({
   low: price,
   close: price,
   volume: 0,
+  turnover: 0,
   live: false,
   evHigh: -Infinity,
   evLow: Infinity,
@@ -435,10 +438,10 @@ export function createFeed({ log } = {}) {
   function push(sub, bar) {
     if (disposed || sub.closed || !(bar.time >= sub.lastTime)) return;
     sub.lastTime = bar.time;
-    if (sub.mode === 'kline') sub.kbar = { time: bar.time, open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: bar.volume };
+    if (sub.mode === 'kline') sub.kbar = { time: bar.time, open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: bar.volume, turnover: bar.turnover || 0 };
     sub.lastPushAt = Date.now();
     try {
-      sub.onBar({ time: bar.time, open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: roundVolume(bar.volume) });
+      sub.onBar({ time: bar.time, open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: roundVolume(bar.volume), turnover: roundVolume(bar.turnover || 0) });
     } catch (e) {
       console.warn(LOG, 'feed: bar handler failed', e);
     }
@@ -604,7 +607,7 @@ export function createFeed({ log } = {}) {
     if (time !== bar.time || (sub.tick && ts <= sub.tick.ts)) return;
     sub.tick = { time, price, ts };
     if (price === bar.close) return;
-    push(sub, { time, open: bar.open, high: Math.max(bar.high, price), low: Math.min(bar.low, price), close: price, volume: bar.volume });
+    push(sub, { time, open: bar.open, high: Math.max(bar.high, price), low: Math.min(bar.low, price), close: price, volume: bar.volume, turnover: bar.turnover });
   }
 
   // A kline push made before the newest ticker applied to its bar keeps that ticker's price, so the chart
@@ -614,7 +617,7 @@ export function createFeed({ log } = {}) {
     if (!t || t.time !== bar.time || d.confirm === true) return bar;
     const ts = Number.isFinite(Number(d.timestamp)) ? Number(d.timestamp) : msgTs;
     if (!(t.ts > ts)) return bar;
-    return { time: bar.time, open: bar.open, high: Math.max(bar.high, t.price), low: Math.min(bar.low, t.price), close: t.price, volume: bar.volume };
+    return { time: bar.time, open: bar.open, high: Math.max(bar.high, t.price), low: Math.min(bar.low, t.price), close: t.price, volume: bar.volume, turnover: bar.turnover };
   }
 
   function mergeTicker(category, msg) {
@@ -655,6 +658,7 @@ export function createFeed({ log } = {}) {
     cur.low = Math.min(cur.low, price);
     cur.close = price;
     cur.volume += size;
+    cur.turnover = (cur.turnover || 0) + size * price;
     cur.live = true;
     sub.lastEventT = Math.max(sub.lastEventT, time);
     touch(touched, cur);
@@ -809,7 +813,10 @@ export function createFeed({ log } = {}) {
       cur.evLow = Math.min(cur.evLow, bar.low);
       cur.high = Math.max(cur.open, cur.close, cur.evHigh);
       cur.low = Math.min(cur.open, cur.close, cur.evLow);
-      if (sub.mode === 'trades') cur.volume = Math.max(cur.volume, bar.volume);
+      if (sub.mode === 'trades') {
+        cur.volume = Math.max(cur.volume, bar.volume);
+        cur.turnover = Math.max(cur.turnover || 0, bar.turnover || 0);
+      }
     } else {
       return; // REST is behind the stream
     }

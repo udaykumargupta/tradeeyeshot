@@ -39,48 +39,16 @@
     <fieldset class="controls" id="controls">
       <section class="group" aria-labelledby="chart-heading">
         <h2 id="chart-heading">Chart</h2>
-        <div class="segmented" role="radiogroup" aria-label="Chart type">
-          <label title="The full chart: toolbar, drawing tools, indicators, depth and panels, on public market data">
-            <input type="radio" name="mode" value="pro" />
-            <span><b>Pro</b><small>Full chart with tools</small></span>
-          </label>
-          <label title="An embedded widget chart of the same market">
-            <input type="radio" name="mode" value="widget" />
-            <span><b>Advanced</b><small>Widget chart</small></span>
-          </label>
-          <label title="A light built-in chart from the public market API: last-traded-price candles, volume and mark price">
-            <input type="radio" name="mode" value="native" />
-            <span><b>Native</b><small>LTP + mark price</small></span>
-          </label>
-        </div>
-
-        <div class="row-2">
-          <label class="field" id="interval-field">
-            <span>Interval</span>
-            <select id="interval"></select>
-          </label>
-          <label class="field">
-            <span>Theme</span>
-            <select id="theme">
-              <option value="dark">Dark</option>
-              <option value="light">Light</option>
-            </select>
-          </label>
-        </div>
-
+        <!-- Only what the charts can't set themselves: interval, mark price, indicators… are on the chart. -->
         <label class="field">
-          <span>Spot pages show</span>
-          <select id="spotTarget">
-            <option value="spot">Spot market</option>
-            <option value="linear">Perpetual</option>
+          <span>Theme</span>
+          <select id="theme">
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
           </select>
         </label>
 
-        <label class="check" id="mark-row">
-          <input type="checkbox" id="showMark" /> Mark-price line (perpetuals)
-        </label>
-
-        <label class="check" title="The Pro theme's colours, font and panel style on the whole trading page. The site's features stay as they are.">
+        <label class="check">
           <input type="checkbox" id="proTheme" /> Pro theme for the whole page
         </label>
       </section>

@@ -27,14 +27,8 @@ const els = {
   statusText: $('status-text'),
   statusDetail: $('status-detail'),
   showBtn: $('show-btn'),
-  modeRadios: Array.from(document.querySelectorAll('input[name="mode"]')),
-  interval: $('interval'),
-  intervalField: $('interval-field'),
   theme: $('theme'),
-  spotTarget: $('spotTarget'),
-  showMark: $('showMark'),
   proTheme: $('proTheme'),
-  markRow: $('mark-row'),
   error: $('error'),
 };
 
@@ -50,42 +44,12 @@ let errorTimer = 0;
 // Settings
 // ---------------------------------------------------------------------------------------------
 
-// Pro mode has its own interval list (the Pro chart's interval bar, incl. 1s), stored as tvInterval.
-function intervalBinding(s) {
-  return s.mode === 'pro'
-    ? { list: 'tv', items: TL.TV_INTERVALS, key: 'tvInterval' }
-    : { list: 'std', items: TL.INTERVALS, key: 'interval' };
-}
-
-function renderIntervalOptions(binding) {
-  if (els.interval.dataset.list === binding.list) return;
-  els.interval.replaceChildren(...binding.items.map(({ code, label }) => new Option(label, code)));
-  els.interval.dataset.list = binding.list;
-}
-
 function renderSettings() {
   const s = settings;
   els.enabled.checked = s.enabled;
   els.controls.disabled = !s.enabled; // greys out every chart control at once
-  for (const radio of els.modeRadios) radio.checked = radio.value === s.mode;
-  const binding = intervalBinding(s);
-  renderIntervalOptions(binding);
-  els.interval.value = s[binding.key];
-  els.intervalField.title =
-    s.mode === 'pro'
-      ? 'Interval of the Pro chart (also changed by its own interval bar)'
-      : s.mode === 'widget'
-        ? 'Starting interval of the widget chart'
-        : 'Candle interval of the Native chart';
   els.theme.value = s.theme;
-  els.spotTarget.value = s.spotTarget;
-  els.showMark.checked = Boolean(s.showMark);
   els.proTheme.checked = Boolean(s.proTheme);
-  els.markRow.classList.toggle('is-inactive', s.mode === 'widget');
-  els.markRow.title =
-    s.mode === 'widget'
-      ? 'Used by the Pro and Native charts (perpetuals), not by the widget chart'
-      : 'Orange mark-price line on perpetuals';
 }
 
 // Same merge rules as TL.saveSettings, applied locally so the UI updates immediately.
@@ -117,7 +81,7 @@ async function reloadSettings() {
   renderSettings();
 }
 
-// Changes made outside the popup (e.g. chart.html's header buttons or the Pro chart's toolbar).
+// Changes made outside the popup (e.g. the Pro chart's toolbar).
 function onStoredSettingsChanged(next) {
   if (pendingSaves > 0) return;
   settings = next;
@@ -127,15 +91,7 @@ function onStoredSettingsChanged(next) {
 
 function bindControls() {
   els.enabled.addEventListener('change', () => save({ enabled: els.enabled.checked }));
-  for (const radio of els.modeRadios) {
-    radio.addEventListener('change', () => {
-      if (radio.checked) save({ mode: radio.value });
-    });
-  }
-  els.interval.addEventListener('change', () => save({ [intervalBinding(settings).key]: els.interval.value }));
   els.theme.addEventListener('change', () => save({ theme: els.theme.value }));
-  els.spotTarget.addEventListener('change', () => save({ spotTarget: els.spotTarget.value }));
-  els.showMark.addEventListener('change', () => save({ showMark: els.showMark.checked }));
   els.proTheme.addEventListener('change', () => save({ proTheme: els.proTheme.checked }));
   els.showBtn.addEventListener('click', onShowClick);
 }

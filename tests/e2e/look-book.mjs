@@ -1,7 +1,7 @@
 // node look-book.mjs — the Pro theme's order book (src/look-book.js) on the live site's BTC
 // futures page (logged out, throwaway profile, the real extension): the theme's rows, Total column,
 // two-tone bars, middle row, header and hover card, all computed from the rows the site renders;
-// the page's layout unchanged in every view; the site's own switches still working.
+// the page's layout unchanged in every view (but for the chart row's 668 px height); the site's own switches still working.
 import { futuresPage } from './sites.mjs';
 import { launch, newPage, sleep, extensionId, collectConsole, OUT as OUT_DIR } from './cdp.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -70,6 +70,19 @@ const n3 = (t) => Number(String(t).replace(/[^0-9.]/g, ''));
 const strip = (c) => String(c).replace(/^"|"$/g, '');
 const fits = (s) => Math.floor((s.panelH - 104) / ((s.sell ? 1 : 0) + (s.buy ? 1 : 0)) / 24);
 
+// The theme's one layout change: the chart row (the chart and the order book beside it) is 668 px tall, the
+// chart panel's height on the theme's own trading page; what is below the row moves down by the difference.
+// Every other box keeps its exact position and size. rects: [x, y, w, h].
+function layoutAs668(on, off, row, inRow, below = []) {
+  const bad = [];
+  const dy = on[row] && off[row] ? on[row][3] - off[row][3] : NaN;
+  const same = (a, b, i) => a && b && a[i] === b[i];
+  if (!on[row] || on[row][3] !== 668 || !same(on[row], off[row], 0) || !same(on[row], off[row], 1) || !same(on[row], off[row], 2)) bad.push(row);
+  for (const k of inRow) if (!on[k] || !off[k] || on[k][3] !== 667 || ![0, 1, 2].every((i) => same(on[k], off[k], i))) bad.push(k);
+  for (const k of below) if (!on[k] || !off[k] || on[k][1] - off[k][1] !== dy || ![0, 2, 3].every((i) => same(on[k], off[k], i))) bad.push(k);
+  return bad;
+}
+
 try {
   const extId = await extensionId(browser);
   const page = await newPage(browser, futuresPage('BTCUSDT'));
@@ -89,7 +102,7 @@ try {
   const on = await snap();
   await shot('look-book');
   check('book styles in place with the look on, gone with it off', on.bookStyles === 2 && off.bookStyles === 0, [on.bookStyles, off.bookStyles]);
-  check('layout unchanged: the order book, the chart beside it and their row keep their exact boxes', ['book', 'chart', 'row'].every((k) => JSON.stringify(on.rects[k]) === JSON.stringify(off.rects[k])), { on: on.rects, off: off.rects });
+  check('layout: the order book, the chart beside it and their row keep their boxes, the row 668 px tall', layoutAs668(on.rects, off.rects, 'row', ['book', 'chart']).length === 0, { on: on.rects, off: off.rects });
   check('header row and button row 32 px; labels Price(USDT) | Qty(BTC) | Total(BTC)', on.headerH === 32 && on.buttonsH === 32 && on.labels.join('|') === '"Price(USDT)"|"Qty(BTC)"|"Total(BTC)"', [on.headerH, on.buttonsH, on.labels]);
   const all = [...on.sell.rows, ...on.buy.rows];
   check('rows 22 px with a 2 px gap (24 px pitch)', all.every((r) => r.h === 22) && on.buy.rows.slice(1).every((r, i) => near(r.y - on.buy.rows[i].y, 24, 0.5)), all.map((r) => r.h));
@@ -202,7 +215,7 @@ try {
   const oneOff = await snap();
   await look(true);
   check('asks-only view (site button): one list, rows to fill the panel (the site renders 20)', !one.buy && one.sell.rows.length === Math.min(20, fits(one)) && one.sell.rows.length > 10, [one.sell.rows.length, fits(one), one.sell.rendered]);
-  check('asks-only view: layout unchanged against the site\'s own', ['book', 'chart', 'row'].every((k) => JSON.stringify(one.rects[k]) === JSON.stringify(oneOff.rects[k])), { on: one.rects, off: oneOff.rects });
+  check('asks-only view: layout as the site\'s own, the row 668 px tall', layoutAs668(one.rects, oneOff.rects, 'row', ['book', 'chart']).length === 0, { on: one.rects, off: oneOff.rects });
   await clickView(0);
   await sleep(1500);
   const back = await snap();
@@ -220,7 +233,7 @@ try {
   check('side by side: asks nearest first at the top (prices rising downwards), bids falling', sb.sell.rows.every((r, i, a) => !i || (n3(r.price) > n3(a[i - 1].price) && r.y > a[i - 1].y)) && sb.buy.rows.every((r, i, a) => !i || (n3(r.price) < n3(a[i - 1].price) && r.y > a[i - 1].y)), sb.sell.rows.map((r) => [r.price, r.y]).slice(0, 3));
   check('side by side: every row the site sends (10 a side), bars from the right of each half', sb.buy.rows.length === Math.min(10, sb.buy.rendered) && sb.sell.rows.length === Math.min(10, sb.sell.rendered) && [...sb.buy.rows, ...sb.sell.rows].every((r) => r.w > 100 && r.w < 140), [sb.buy.rows.length, sb.sell.rows.length, sb.buy.rows[0].w]);
   const sbOff = await (async () => { await look(false); const s = await snap(); await look(true); return s; })();
-  check('side by side: layout unchanged against the site\'s own', ['book', 'chart', 'row'].every((k) => JSON.stringify(sb.rects[k]) === JSON.stringify(sbOff.rects[k])), { on: sb.rects, off: sbOff.rects });
+  check('side by side: layout as the site\'s own, the row 668 px tall', layoutAs668(sb.rects, sbOff.rects, 'row', ['book', 'chart']).length === 0, { on: sb.rects, off: sbOff.rects });
   check('side by side is remembered (setting bookSideBySide)', await popup.eval(`TL.loadSettings().then((s) => s.bookSideBySide)`) === true && (await snap()).side);
   await page.send('Page.reload', {});
   await sleep(15000);

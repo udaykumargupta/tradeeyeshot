@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { inflateSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { futuresPage, REST_URL_RE, API_URL_RE, API_BLOCK_PATTERNS, CHART_EXCHANGE, WEB_HOST, WIDGET_URL, ORG_WORDS } from './sites.mjs';
+import { futuresPage, REST_URL_RE, API_URL_RE, API_BLOCK_PATTERNS, CHART_EXCHANGE, WEB_HOST, ORG_WORDS } from './sites.mjs';
 import { launch, newPage, session, sleep, extensionId, OUT, EXT } from './cdp.mjs';
 const MANIFEST_VERSION = JSON.parse(readFileSync(`${EXT}/manifest.json`, 'utf8')).version;
 
@@ -324,21 +324,6 @@ function frameHandle(s0, symbol, p) {
   };
 }
 
-async function chartFrameTarget({ timeout = 20000 } = {}) {
-  const t0 = Date.now();
-  while (Date.now() - t0 < timeout) {
-    const { targetInfos } = await browser.send('Target.getTargets');
-    const t = targetInfos.find((t) => t.url.startsWith('chrome-extension://') && t.url.includes('/chart.html'));
-    if (t) {
-      const s = await session(browser, t.targetId);
-      await s.send('Runtime.enable');
-      return s;
-    }
-    await sleep(300);
-  }
-  return null;
-}
-
 // Real mouse input on the page, at the centre of the element `expr` returns in the pro.html frame
 // (or the top document when f is null), optionally offset by dx/dy from that centre.
 // The site may scroll its containers (focus moving into our frame), so wait until the frame stands still.
@@ -502,7 +487,7 @@ try {
   }
   check('candles live-update within 20 s', b0.n >= 100 && JSON.stringify(b1.last) !== JSON.stringify(b0.last), `after ${ms(t0)}: ${b0.n} bars; ${JSON.stringify(b0.last)} → ${JSON.stringify(b1.last)}`);
   let st = await status();
-  check('popup status: active, the SOLUSDT perpetual, mode pro', st && st.status === 'active' && st.tvSymbol === `${CHART_EXCHANGE}:SOLUSDT.P` && st.mode === 'pro', st);
+  check('popup status: active, the SOLUSDT perpetual', st && st.status === 'active' && st.tvSymbol === `${CHART_EXCHANGE}:SOLUSDT.P`, st);
   const obsolete = await popup.eval(`chrome.storage.local.get(['tl_tv_layouts_v1', 'tl_tv_settings_v1'])`);
   check("1.1's obsolete chart layouts were removed from storage", !Object.keys(obsolete).length, obsolete);
   await page.send('Page.bringToFront');
@@ -2916,36 +2901,14 @@ try {
     check('B3 leaves no emoji or indicator of its own behind (saved)', (await layoutNow()).drawings.every((d) => d.name !== 'tlEmoji') && !(await layoutNow()).indicators.length, await layoutNow());
   }
 
-  // ═════ A6. Popup: mode switch, theme, disable/enable, Original + pill ═════
+  // ═════ A6. Popup: theme, disable/enable, Original + pill ═════
   step('A6 popup');
-  const radio = async (v) => {
-    const mode = (await stored()).mode;
-    await popup.waitFor(`(document.querySelector('input[name="mode"]:checked') || {}).value === ${JSON.stringify(mode)}`, { timeout: 10000 });
-    return popup.eval(`(() => { const r = document.querySelector('input[name="mode"][value="${v}"]'); r.click(); return r.checked; })()`);
-  };
   await popup.send('Page.reload', {});
-  await popup.waitFor(`!!globalThis.TL && document.querySelector('input[name="mode"]:checked') && document.querySelector('input[name="mode"]:checked').value === 'pro'`, { timeout: 10000 });
+  await popup.waitFor(`!!globalThis.TL && !!document.getElementById('theme')`, { timeout: 10000 });
   const popupText = await popup.eval(`document.body.innerText`);
   check('popup names no exchange, site or library, and points to the credits', !ORG_WORDS.test(popupText + (await popup.eval(`[...document.querySelectorAll('[title]')].map((e) => e.title).join(' ')`))) && /Licenses/.test(popupText), popupText.slice(-200));
-  await radio('widget');
-  await page.send('Page.bringToFront');
-  sh = await until(page, `(() => { const s = ${SHELL}; return s.directFrame && s.hosts === 0 && s.charts.length === 0 ? s : null; })()`, 15000);
-  if (!sh) sh = await page.eval(SHELL);
-  check('popup → widget mode: chart.html frame replaces the Pro view', sh && /base=SOL/.test(sh.frame || '') && !sh.tabs && sh.charts.length === 0, sh);
-  let cf = await chartFrameTarget();
-  r = cf && (await until(cf, `(() => { const f = document.querySelector('iframe'); return f && f.src.startsWith(${JSON.stringify(WIDGET_URL)}) ? (decodeURIComponent(f.src).match(/[A-Z]+:[A-Z0-9.]+/) || [null])[0] : null; })()`, 20000));
-  check('… the widget chart shows the SOLUSDT perpetual', r === `${CHART_EXCHANGE}:SOLUSDT.P`, r);
-  await radio('native');
-  await page.send('Page.bringToFront');
-  cf = await chartFrameTarget();
-  r = cf && (await until(cf, `document.querySelectorAll('canvas').length > 0 && !document.querySelector('iframe[src*="widget"]') ? document.body.innerText.slice(0, 120) : null`, 20000));
-  check('popup → Native: native canvas chart in the frame', !!r, r);
-  await radio('pro');
-  await page.send('Page.bringToFront');
-  r = await until(page, `(() => { const s = ${SHELL}; return s.charts.length === 1 && s.hosts === 1 && !s.frame ? s : null; })()`, 30000);
+  check('popup: no chart-type choice (the Pro chart is the extension)', (await popup.eval(`document.querySelectorAll('input[name="mode"]').length`)) === 0 && !/Advanced|Native/.test(popupText));
   kf = await kframe('SOLUSDT');
-  sh = await page.eval(SHELL);
-  check('popup → Pro mode: tabs row + pro.html back without a page reload', r && JSON.stringify(sh.tabs) === '["Chart*","Overview","Data","Feed"]', sh);
   await popup.eval(`(() => { const t = document.getElementById('theme'); t.value = 'light'; t.dispatchEvent(new Event('change', { bubbles: true })); return t.value; })()`);
   await page.send('Page.bringToFront');
   r = await until(kf, `(() => { const s = ${KS}; return s.theme === 'light' && getComputedStyle(document.querySelector('.app')).backgroundColor === 'rgb(255, 255, 255)' && window.__tlKline.chart.getStyles().grid.horizontal.color === '#f3f5f7'; })()`, 15000);
@@ -2988,10 +2951,9 @@ try {
 
   // ═════ A4. The site's localStorage untouched ═════
   step('A4 site storage');
-  await pset({ mode: 'widget' });
+  await pset({ enabled: false }); // the baseline: the site on its own
   await page.send('Page.navigate', { url: SOL });
   await page.waitFor(`(() => { try { const d = document.querySelector('#chart_container iframe').contentDocument; return d.readyState === 'complete' && d.querySelectorAll('canvas').length > 2; } catch (e) { return false; } })()`, { timeout: 60000 });
-  await page.waitFor(`!!document.querySelector('[data-tl-overlay] iframe[data-tl-frame]')`, { timeout: 30000 });
   await sleep(8000);
   const ls0 = await page.eval(LS_SNAPSHOT);
   await sleep(6000);
@@ -3007,7 +2969,7 @@ try {
   const empty = (d) => !d.added.length && !d.removed.length && !d.changed.length;
   const churn = diffLS(ls0, ls0b);
   const volatile = new Set([...churn.added, ...churn.removed, ...churn.changed]);
-  await radio('pro');
+  await pset({ enabled: true });
   await page.send('Page.bringToFront');
   kf = await kframe('SOLUSDT');
   await until(kf, `${KS}.n > 50`, 30000);
@@ -3131,11 +3093,11 @@ try {
   await p7.send('Page.navigate', { url: SOL });
   await p7.waitFor(`!!document.querySelector('[data-tl-chart-host]')`, { timeout: 60000 });
   t0 = Date.now();
-  r = await until(p7, `!!document.querySelector('[data-tl-body] iframe[data-tl-frame]')`, 45000, 500);
-  sh = await p7.eval(SHELL);
-  check('chart page not answering (held paused) → chart.html (widget chart) fallback in the Chart tab', held.length >= 1 && r && sh.charts.length === 0 && /base=SOL/.test(sh.frame || '') && JSON.stringify(sh.tabs) === '["Chart*","Overview","Data","Feed"]', `${ms(t0)} ${JSON.stringify(sh)}`);
+  r = await until(p7, `(() => { const s = ${SHELL}; return s.overlays === 0 && /Pro chart unavailable/.test(s.pill || '') ? s : null; })()`, 45000, 500);
+  sh = r || (await p7.eval(SHELL));
+  check('chart page not answering (held paused) → the site\'s own chart back, with a "Pro chart unavailable" pill', held.length >= 1 && r && sh.charts.length === 0 && sh.hostStyle.every((v) => v === null || v === ''), `after ${ms(t0)}: ${JSON.stringify(sh)}`);
   st = await status();
-  check('… status note "Pro chart unavailable on this page — showing the widget chart"', st && /Pro chart unavailable on this page — showing the widget chart/.test(st.note || ''), st);
+  check('… popup status: unavailable here, with the reason', st && st.status === 'unsupported' && /Pro chart unavailable on this page/.test(st.reason || ''), st);
   await sleep(1500);
   const fbWarn = logs.slice(fbStart).filter((l) => /\[TradeEyeShot\]/.test(l.text) && /warn/.test(l.type));
   check('… exactly one [TradeEyeShot] warning', fbWarn.length === 1, fbWarn.map((l) => l.text));
@@ -3151,7 +3113,7 @@ try {
   await sleep(500);
   step('network');
   const oursTv = tvReqs.filter((x) => x.ours);
-  check('no request from our code (content script, pro.html, chart.html, popup) to /pro/charting_library', oursTv.length === 0, { ours: oursTv.slice(0, 5), siteOwn: tvReqs.length });
+  check('no request from our code (content script, pro.html, std.html, popup) to /pro/charting_library', oursTv.length === 0, { ours: oursTv.slice(0, 5), siteOwn: tvReqs.length });
   const peak = (win) => { let best = 0; for (let i = 0, j = 0; i < rest.length; i++) { while (rest[i].t - rest[j].t >= win) j++; best = Math.max(best, i - j + 1); } return best; };
   const perSection = {};
   for (const x of rest) perSection[x.section] = (perSection[x.section] || 0) + 1;

@@ -44,6 +44,19 @@ const SNAP = `(() => {
   };
 })()`;
 
+// The theme's one layout change: the chart row (the chart and the order book beside it) is 668 px tall, the
+// chart panel's height on the theme's own trading page; what is below the row moves down by the difference.
+// Every other box keeps its exact position and size. rects: [x, y, w, h].
+function layoutAs668(on, off, row, inRow, below = []) {
+  const bad = [];
+  const dy = on[row] && off[row] ? on[row][3] - off[row][3] : NaN;
+  const same = (a, b, i) => a && b && a[i] === b[i];
+  if (!on[row] || on[row][3] !== 668 || !same(on[row], off[row], 0) || !same(on[row], off[row], 1) || !same(on[row], off[row], 2)) bad.push(row);
+  for (const k of inRow) if (!on[k] || !off[k] || on[k][3] !== 667 || ![0, 1, 2].every((i) => same(on[k], off[k], i))) bad.push(k);
+  for (const k of below) if (!on[k] || !off[k] || on[k][1] - off[k][1] !== dy || ![0, 2, 3].every((i) => same(on[k], off[k], i))) bad.push(k);
+  return bad;
+}
+
 try {
   const extId = await extensionId(browser);
   const page = await newPage(browser, futuresPage('SOLINR'));
@@ -109,10 +122,10 @@ try {
   check('switched off: the site\'s colours back (gold Login, black-01 ticker, system font)', off.loginBg === 'rgb(205, 169, 84)' && off.tickerBg === 'rgb(18, 19, 25)' && !/TL Inter/.test(off.bodyFont), [off.loginBg, off.tickerBg, off.bodyFont]);
   // Panels and columns must not move at all. Controls sized by their text may differ by the font's
   // metrics (Inter vs the system font), a few px at most.
-  const STRUCT = ['header', 'ticker', 'mid', 'chartTile', 'book', 'bottom', 'orderCol', 'side', 'type', 'size'];
-  const diff = STRUCT.filter((k) => JSON.stringify(on.rects[k]) !== JSON.stringify(off.rects[k]));
-  check('layout identical with the look on and off: header, ticker, chart, order book, positions, order column, order form', diff.length === 0, diff.map((k) => [k, on.rects[k], off.rects[k]]));
-  const drift = Object.keys(on.rects).filter((k) => !STRUCT.includes(k) && on.rects[k] && off.rects[k] && on.rects[k].some((v, i) => Math.abs(v - off.rects[k][i]) > 4));
+  const STRUCT = ['header', 'ticker', 'orderCol', 'side', 'type', 'size'];
+  const diff = STRUCT.filter((k) => JSON.stringify(on.rects[k]) !== JSON.stringify(off.rects[k])).concat(layoutAs668(on.rects, off.rects, 'mid', ['chartTile', 'book'], ['bottom']));
+  check('layout with the look on and off: the chart row 668 px (positions below it move down with it), header, ticker, order column and order form identical', diff.length === 0, diff.map((k) => [k, on.rects[k], off.rects[k]]));
+  const drift = Object.keys(on.rects).filter((k) => !STRUCT.includes(k) && !['mid', 'chartTile', 'book', 'bottom'].includes(k) && on.rects[k] && off.rects[k] && on.rects[k].some((v, i) => Math.abs(v - off.rects[k][i]) > 4));
   check('controls sized by their text move by at most the font\'s metrics (≤ 4 px)', drift.length === 0, drift.map((k) => [k, on.rects[k], off.rects[k]]));
   await popup.eval(`TL.saveSettings({ proTheme: true }).then(() => true)`);
   await sleep(1500);

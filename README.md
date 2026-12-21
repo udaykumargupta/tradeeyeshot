@@ -5,14 +5,11 @@ asset, on public market data) and can restyle the page and its order book in a c
 the page is exactly as it was, with no reload.
 
 - Works on futures and spot pages and follows symbol changes as you click around, without a reload.
-- Three chart types:
-  - **Pro (default)**: a full trading chart with a tabs row (Chart, Overview, Data, Feed), interval bar and toolbar,
-    drawing tools, indicators, custom formulas, templates, bar replay, a Volume pane and an orange mark-price line, on
-    live public market data. Its Chart tab also has **Standard / TradeView / Depth** views. Your drawings, indicators
-    and scale mode are saved per symbol.
-  - **Advanced**: an embedded widget chart of the same market.
-  - **Native (LTP + mark price)**: a light built-in chart: last-traded-price candles, volume and an orange mark-price
-    line (perpetuals), updated live.
+- **The Pro chart**, on as soon as the extension is: a tabs row (Chart, Overview, Data, Feed) over a full trading chart
+  with an interval bar and toolbar, drawing tools, indicators, custom formulas, templates, bar replay, a Volume pane and
+  an orange mark-price line, on live public market data. Its Chart tab has **Standard / TradeView / Depth** views: a
+  simple chart, the full chart, and the order book's depth chart. Your drawings, indicators and scale mode are saved
+  per symbol.
 - **Pro theme (default on)**: the trading page takes the theme's colours, font and panel style, and its order book gets
   a Total column, two-tone depth bars, the mark price, hover sums and a side-by-side view. See [Pro theme](#pro-theme).
 - The site's own chart keeps running underneath. The extension only lays a panel over it, and it never clicks, trades
@@ -40,24 +37,28 @@ reload your trading tabs.
 |---|---|
 | Master switch (top right) | Turns the whole extension on or off. Off greys out the other settings and restores every chart. |
 | Status card | Shows the active tab's pair, e.g. `SOL perpetual → SOLUSDT`, any note, and what is happening. If you hid the Pro chart or no market was found, a **Show Pro chart** button brings it back or retries the lookup. |
-| Pro / Advanced / Native | Picks the chart type. Switching applies at once, without a reload. |
-| Interval | Sets the candle interval. In Pro mode it lists every interval (1s to 1M) and stays in step with the chart's own interval bar. In Advanced mode it is only the starting interval (changes made in the widget's own toolbar are not saved). In Native mode it is the chart's interval (1m to 1W). Pro mode and the other two remember their own interval. |
 | Theme | Dark or light chart. |
-| Spot pages show | The **spot market** (default) or the **perpetual** on spot pages. |
-| Mark-price line (perpetuals) | Draws the orange mark-price line on perpetuals in the Pro and Native charts. In Pro mode it is the same switch as the chart's **Display settings → Mark Price**. The widget chart ignores it. |
 | Pro theme for the whole page | Restyles the trading page in the theme's colours, font and panel style, and lays out the futures order book in the theme's style. Off brings the site's own look back at once, without a reload. The master switch turns it off too. |
 
 Every change saves immediately, syncs through your Chrome profile and applies to open charts live.
 
-### On the chart: Pro mode
+The popup holds only what the charts can't set themselves. The interval, the mark-price line, the price source,
+indicators and the rest are set on the chart (each chart has its own interval row; the Pro chart's mark-price line is
+in **Display settings → Mark Price**).
+
+### On the chart
 
 - **Tabs row**: **Chart**, **Overview**, **Data** and **Feed**. The tab you pick stays selected while you move between
   pairs, until you reload the page. **Original** (right) hides the Pro chart for this pair and shows the site's chart
   until you reload the page. A small **Show Pro chart** pill then appears at the chart's top right. Click it (or the
   popup button) to switch back.
 - **Standard | TradeView | Depth** (right of the tabs, on the Chart tab; the chosen one is orange and is remembered):
-  - **Standard**: the embedded widget chart of the same market, with the widget's own tools. Once opened it stays
-    loaded, so switching back and forth is instant.
+  - **Standard**: a simple chart of the same market, for reading prices at a glance: one interval row (1s 1m 5m 15m
+    30m 1h 4h D, the rest under ▾), **Last Traded Price / Mark Price** (perpetuals), **area or candles**, a legend with
+    O H L C, the bar's **Change** and **Range** (with %) and the live mark price, **high / low marks** of the visible
+    bars, prices with thousands separators, and a volume pane with the bar's volume in the coin and in USDT and its
+    **MA20**. It shares the interval with the site's chart and the TradeView chart. Once opened it stays loaded, so
+    switching back and forth is instant.
   - **TradeView** (the default): the Pro chart described below.
   - **Depth**: the depth chart of the market's order book (200 levels a side, live from the public stream): bids left
     of the mid price, asks right, each as its running total stepped at every price, the mid price at the top, sizes on
@@ -190,19 +191,13 @@ Every change saves immediately, syncs through your Chrome profile and applies to
   hours (5-minute points). Hover a bar for its value.
 - **Feed**: the market's social feed has no public API, so this tab links to the market's own page instead.
 
-The interval, chart type, price source, pinned intervals, theme and mark-price switch are saved with your settings (the
-popup shows the same values), and so are the chart settings. Drawings (with their style, text and visibility), added
+The interval, chart type, price source, pinned intervals, theme and mark-price switch are saved with your settings,
+and so are the chart settings. Drawings (with their style, text and visibility), added
 indicators, formulas, the price-scale mode (and invert) and the drawing toolbar's magnet / stay / lock / hide state are
 saved per symbol in the extension's own storage (the 60 most recently used symbols are kept, those with nothing on them
 go first); templates and favourite tools are kept there too. Changes are saved also when you switch pairs or close the
 tab right after making them. Two tabs on the same pair don't overwrite each other's drawings: each saves only its own
 changes, and a tab shows the other's when it is idle. If a layout can't be saved (too large), the chart says so.
-
-### On the chart: Advanced and Native modes
-
-A thin header sits above the chart. From left to right it shows the symbol and *Perpetual* or *Spot* (with a note when
-the mapping isn't 1:1, see below), **interval buttons** (Native mode only; the widget has its own), an
-**Advanced | Native** toggle and an **Original** button, which works as in Pro mode.
 
 ## Pro theme
 
@@ -258,8 +253,9 @@ shows).
   isn't listed, the extension tries the `1000`/`10000`/`100000`/`1000000` prefix, the `1000` suffix and the name without
   a multiplier, and shows a note such as *"Listed as 1000PEPEUSDT (price per 1000 PEPE)"*. Prices then differ from the
   site's by that factor.
-- **Spot pages** (e.g. `/pro/btc-inr/…`) map to `BTCUSDT`, so prices are in **USDT**. If the preferred market (spot or
-  perpetual) doesn't exist, the other one is used and the header says so, e.g. *"No perpetual market — showing spot"*.
+- **Spot pages** (e.g. `/pro/btc-inr/…`) show the spot market `BTCUSDT`, so prices are in **USDT**; futures pages show
+  the perpetual. If that market doesn't exist, the other one is used and the header says so, e.g. *"No spot market —
+  showing perpetual"*.
 - **No market data**: some contracts aren't listed in the market data. Then the original chart stays and a **No market
   data** pill shows for 8 s. Hover it for the reason, or click it to retry.
 - The instrument list is fetched from the public market API and cached for 6 hours. If it can't be reached, the chart
@@ -271,13 +267,9 @@ shows).
    (or the page title) and finds the site's chart (`#chart_container`, or the largest visible chart iframe should that
    ever be renamed). Once the site has mounted its own chart (so the page's hydration can't delete the overlay again),
    it lays an overlay on top of that chart.
-2. **Advanced and Native modes**: the overlay holds an iframe of the extension's own page, **`chart.html`**. A page from
-   the extension is needed because a site's Content Security Policy can block outside frames and network calls; Chrome
-   lets a page show the extension's web-accessible pages despite that policy. `chart.html` resolves the symbol from the
-   market's instrument list, then embeds the widget chart or draws the Native chart with the bundled light chart
-   library (no remote scripts), loading candles over REST and streaming updates over WebSocket.
-3. **Pro mode**: the overlay holds the tabs row and, in the Chart tab, an iframe of the extension's own page
-   **`pro.html`** (`src/kline.js`, `src/kline.css`). The content script first resolves the pair, so the page is loaded
+2. The overlay holds the tabs row and, in the Chart tab, an iframe of the extension's own page **`pro.html`** (pages
+   from the extension are used because a site's Content Security Policy can block outside frames and network calls;
+   Chrome lets a page show the extension's web-accessible pages despite that policy) (`src/kline.js`, `src/kline.css`). The content script first resolves the pair, so the page is loaded
    exactly once per pair, with the symbol and its price/volume precision in its address.
    - The chart is drawn with the bundled chart library (`vendor/`, unmodified, no remote scripts). The look comes from
      the extension's own styles, icons and three small chart add-ons: the volume pane with its SMA 9, the mark-price
@@ -296,10 +288,11 @@ shows).
      storage or its own chart. Nothing runs in the page's JavaScript context.
    - The Overview and Data tabs (`src/panels.js`) read the market's public tickers, instruments, funding, open-interest
      and long/short endpoints from the content script.
-   - If `pro.html` does not report back within 20 s, the Chart tab falls back to the widget chart (`chart.html`), and
-     the popup notes *"Pro chart unavailable on this page — showing the widget chart"*.
+   - If `pro.html` does not report back within 20 s, the site's own chart comes back with a **Pro chart unavailable**
+     pill for a few seconds (click it to try again), and the popup's status card says why.
+   - The Standard view (`std.html`, `src/std.js`) is a second, simple chart on the same data, sharing the interval.
    - The Depth view (`depth.html`, `src/depth.js`) streams the order book and draws the depth chart on a canvas.
-4. Settings and the Pro chart's chart settings live in `chrome.storage.sync`. Its per-symbol layouts (drawings,
+3. Settings and the Pro chart's chart settings live in `chrome.storage.sync`. Its per-symbol layouts (drawings,
    indicators, formulas, scale) and templates live in `chrome.storage.local`. The content script, charts and popup all
    react to changes live.
 
@@ -310,7 +303,8 @@ shows).
   sits on the page and, for the Pro theme, the page's styles and visible order book. It never writes to the site's own
   storage.
 - The only network traffic is **public market data** from the hosts in `src/market.js` (REST, WebSocket and their
-  fallbacks) and, in the Standard view, the **widget chart**. The chart libraries are bundled.
+  fallbacks). Every chart is drawn by the extension with its bundled chart library; no outside page or widget is
+  loaded.
 - Permissions:
   - `storage`, for your settings, saved Pro-mode drawings/layouts and the instrument-list cache;
   - `activeTab`, so the popup can see the current tab's address when you open it (to tell a supported tab that needs a
@@ -323,12 +317,12 @@ shows).
 ```
 manifest.json          extension manifest (MV3); the supported sites' addresses
 popup.html             toolbar popup
-pro.html               Pro mode: the chart page shown in the Chart tab
-chart.html             Advanced and Native modes' chart page (and Pro mode's fallback)
+pro.html               Pro mode: the chart page shown in the Chart tab (its TradeView view)
+std.html               Pro mode: the Standard view's simple chart (src/std.js, src/std.css)
 depth.html             Pro mode: the Depth view
 src/defaults.js        shared settings, defaults and intervals (globalThis.TL)
 src/sites.js           the supported sites: hosts, page formats, where the Pro theme applies
-src/market.js          market data: REST/WebSocket client, symbol resolution, the data and widget addresses
+src/market.js          market data: REST/WebSocket client, symbol resolution, the data addresses
 src/look-palette.js    Pro theme: the colour map (site colour → theme colour, by role)
 src/look.js            Pro theme: reads the site's stylesheets and adds the overrides, font and panel style
 src/look-book.js       Pro theme: the order book (rows, Total column, depth bars, middle row, hover card, side by side)
@@ -346,8 +340,6 @@ src/feed.js            Pro mode: history and live bars (REST + WebSocket)
 src/store.js           Pro mode: per-symbol layouts, templates, chart settings (validated storage)
 src/panels.js          Pro mode: Overview, Data and Feed tabs
 src/depth.js, .css     Pro mode: the depth chart
-src/chart.js           Advanced and Native chart rendering, chart header
-src/chart.css          chart page styles
 src/popup.js           popup logic
 src/popup.css          popup styles
 vendor/                the chart libraries and the Inter font — bundled, unmodified (see Credits)
@@ -355,9 +347,9 @@ icons/                 toolbar icons
 tools/make_icons.py    regenerates icons/ (Python 3, standard library only)
 tests/unit/            unit tests (node <file>.test.mjs)
 tests/perf/stress.mjs  load, lag and stress tests (see docs/PERFORMANCE.md)
-tests/e2e/             live tests in Chrome for Testing: e2e-pro.mjs (the Pro chart, ~1 h), e2e.mjs (Advanced and
-                       Native modes), look.mjs (Pro theme), look-book.mjs (its order book), views.mjs (Standard /
-                       Advanced / Depth); sites.mjs holds the addresses they use, cdp.mjs is their CDP helper
+tests/e2e/             live tests in Chrome for Testing: e2e-pro.mjs (the Pro chart, ~1 h), e2e.mjs (overlay,
+                       navigation, on / off, Original, the popup), look.mjs (Pro theme), look-book.mjs (its order book), views.mjs (Standard /
+                       TradeView / Depth); sites.mjs holds the addresses they use, cdp.mjs is their CDP helper
                        scenarios.mjs: the interval shared with the site's chart, the site's chart never
                        uncovered while ours loads, spot ⇄ futures, the spot order book tabs
 ```
@@ -385,11 +377,8 @@ Third-party components, bundled unmodified under their licenses (their notices m
 
 - **KLineChart** v10.1.0, Copyright (c) 2019 lihu, [Apache License 2.0](vendor/chart-core.LICENSE) — the Pro chart
   (`vendor/chart-core.min.js`).
-- **Lightweight Charts™** v5.2.1, Copyright (c) TradingView, Inc., [Apache License 2.0](vendor/chart-light.LICENSE) ([notice](vendor/chart-light.NOTICE)) —
-  the Native chart (`vendor/chart-light.min.js`).
 - **Inter**, Copyright The Inter Project Authors, [SIL Open Font License 1.1](vendor/fonts/Inter-OFL.txt) — the UI font
   (`vendor/fonts/inter-latin-{400,500,600}-normal.woff2`).
-- The Standard view embeds a free public chart widget, shown with its own branding.
 
 TradeEyeShot is an independent project, not affiliated with any exchange, trading site or library author.
 
@@ -399,14 +388,10 @@ TradeEyeShot is an independent project, not affiliated with any exchange, tradin
   reload the tab if it was open before you installed or updated the extension.
 - **"Waiting for the page's chart to appear…"** means the pair was found but the site's chart wasn't (yet). Let the page
   finish loading.
-- **"Pro chart unavailable on this page — showing the widget chart"**: the Pro chart page did not start within 20 s.
-  The Chart tab shows the widget chart instead. Reload the page to try again, or pick another chart type.
+- **"Pro chart unavailable"** pill: the Pro chart page did not start within 20 s, so the site's own chart is shown.
+  Click the pill (or reload the page) to try again.
 - **The Pro chart says "Could not load …"**: the market API was unreachable or rate-limited the network; click
   **Retry**.
-- **Advanced mode stays blank.** The widget's host may be blocked by your network or an ad blocker. Switch to **Pro**
-  or **Native**.
-- **Native shows an error.** Click **Retry**. If the main data hosts are blocked on your network, the chart tries the
-  fallback hosts automatically.
 - **Prices don't match the site.** The chart shows the USDT market. Multiplier contracts are priced per 1000 (etc.), so
   check the note in the chart header or the popup.
 - **Logs:** open DevTools on the trading page (`Cmd+Opt+J` / `Ctrl+Shift+J`) and filter the console by `[TradeEyeShot]`

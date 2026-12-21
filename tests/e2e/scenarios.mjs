@@ -2,7 +2,7 @@
 // throwaway profile, the real extension):
 //   - the Pro chart shares the interval of the site's own chart: it opens at it, an interval picked in the Pro
 //     chart (or the popup) is set on the site's chart, a change made on the site's chart (Original view) comes
-//     back, and the extension off/on, a reload, another coin, spot and the Standard (widget) view all show that interval;
+//     back, and the extension off/on, a reload, another coin, spot and the Standard (simple chart) view all show that interval;
 //   - the site's chart never shows uncovered while ours loads: opening a page, a reload, spot ⇄ futures from
 //     the site's menu (measured every frame from the start of each page);
 //   - the spot page's order book tabs: on one line, the active tab's bar under its label.
@@ -102,10 +102,10 @@ try {
   await kf.eval(`(() => { const b = [...document.querySelectorAll('button,div,span')].find((e) => e.textContent.trim() === '5m' && e.offsetParent && !e.children.length); b.click(); return true; })()`);
   const a2 = await agree(page, 'BTCUSDT', '5');
   check('5m picked in the Pro chart → the site\'s chart is set to 5m', a2.ok, a2);
-  await tabsClick(page, 'Standard'); // the widget chart
-  await sleep(2500);
-  const adv = await page.eval(`(() => { const f = [...document.querySelectorAll('[data-tl-view]')].find((x) => /force=widget/.test(x.src)); return f ? new URL(f.src).searchParams.get('iv') : null; })()`);
-  check('the Standard view (the widget chart) opens at the same interval (iv=5)', adv === '5', adv);
+  await tabsClick(page, 'Standard'); // the simple chart (std.html)
+  const stdAt = async () => { for (let k = 0; k < 60; k++) { const { targetInfos } = await browser.send('Target.getTargets'); const x = targetInfos.find((y) => y.type === 'iframe' && y.url.includes('/std.html?')); if (x) { const s = await session(browser, x.targetId); await s.send('Runtime.enable'); try { return await s.waitFor(`window.__tlStd && __tlStd.chart.getDataList().length > 10 && __tlStd.view().interval`, { timeout: 20000 }); } catch (_) { /* look again */ } } await sleep(300); } return null; };
+  const adv = await stdAt();
+  check('the Standard view (the simple chart) opens at the same interval (5m)', adv === '5', adv);
   await tabsClick(page, 'TradeView'); // back to the Pro chart
   await sleep(800);
   await tabsClick(page, 'Original');
@@ -124,6 +124,20 @@ try {
   await page.waitFor(`!!document.querySelector('[data-tl-overlay] iframe[data-tl-chart]')`, { timeout: 40000 });
   const a4 = await agree(page, 'BTCUSDT', '60');
   check('extension on again: the Pro chart shows 1h', a4.ok, a4);
+  // two quick picks in a row, the second 15 ms after the first (while the site's menu is still being used for the
+  // first): both sides end on the second and ours never steps back from it (the first pick's late echoes — the site
+  // chart's header, the saved setting — must not undo the second). Twice: 1m → 15m, then 5m → 30m.
+  for (const [first, second] of [['1', '15'], ['5', '30']]) {
+    const kq = await proFrame('BTCUSDT');
+    await kq.eval(`(() => { window.__ivLog = []; let last = null; const t0 = performance.now(); const tick = () => { const v = __tlKline.view().interval; if (v !== last) { last = v; window.__ivLog.push([Math.round(performance.now() - t0), v]); } if (performance.now() - t0 < 9000) setTimeout(tick, 20); }; tick(); return true; })()`);
+    await kq.eval(`(() => { document.querySelector('#intervals .iv[data-code="${first}"]').click(); setTimeout(() => document.querySelector('#intervals .iv[data-code="${second}"]').click(), 15); return true; })()`);
+    await sleep(9500);
+    const ivLog = await kq.eval('window.__ivLog');
+    const firstAtSecond = ivLog.findIndex((e) => e[1] === second);
+    const stepBack = firstAtSecond >= 0 && ivLog.slice(firstAtSecond + 1).some((e) => e[1] !== second);
+    const aq = await agree(page, 'BTCUSDT', second);
+    check(`two quick picks (${LABEL[first]}, then ${LABEL[second]} 15 ms later): ours and the site's chart end on ${LABEL[second]}, ours never steps back`, aq.ok && firstAtSecond >= 0 && !stepBack, { aq, ivLog });
+  }
   // keyboard focus in our chart (a click on it), then an interval from the popup: the site's menu is used to set
   // its chart, and the focus must come back to ours (else the Pro chart's shortcuts go to the site's chart)
   const fr = await page.eval(`(() => { const r = document.querySelector('[data-tl-overlay] iframe[data-tl-chart]').getBoundingClientRect(); return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.45 }; })()`);
@@ -169,6 +183,21 @@ try {
       return { label: getComputedStyle(t, '::before').content, h: Math.round(r.height), sh: t.scrollHeight, ch: t.clientHeight, sw: t.scrollWidth, cw: t.clientWidth, top: Math.round(r.top - row.top), bottom: Math.round(row.bottom - r.bottom), bar: /inset/.test(cs.boxShadow) && !/0px 0px 0px|transparent/.test(cs.boxShadow.split('inset')[0]) }; });
   })()`);
   check('spot order book tabs: "Order Book" | "Recent Trades", each on one line inside its row', tabs.length === 2 && /Order Book/.test(tabs[0].label) && /Recent Trades/.test(tabs[1].label) && tabs.every((t) => t.sh <= t.ch + 1 && t.sw <= t.cw + 1 && t.top >= -1 && t.bottom >= -1), tabs);
+  // the spot coin picker's search box (rounded, in the same header as the tabs) keeps its own size: the field and its
+  // text inside the box, no orange tab bar under it
+  const pickerToggle = `(() => { const h = document.querySelector('#main-class-div > div:first-child h1'); const t = h && (h.closest('div[class*=cursor-pointer]') || h); if (t) t.click(); return !!t; })()`;
+  await page.eval(pickerToggle);
+  await sleep(1200);
+  const sbox = await page.eval(`(() => {
+    const inp = [...document.querySelectorAll('input')].find((i) => /search/i.test(i.placeholder || '') && i.offsetParent);
+    const box = inp && inp.closest('.tw-rounded-lg');
+    if (!box) return null;
+    const b = box.getBoundingClientRect(), r = inp.getBoundingClientRect(), cs = getComputedStyle(box);
+    return { boxH: Math.round(b.height), inside: r.top >= b.top - 1 && r.bottom <= b.bottom + 1, shadow: cs.boxShadow, bg: cs.backgroundColor, padLeft: getComputedStyle(box.parentElement).paddingLeft };
+  })()`);
+  check('spot coin picker: the search box keeps its height, its text inside it, no orange tab bar', sbox && sbox.boxH >= 36 && sbox.inside && !/255, 156/.test(sbox.shadow) && sbox.bg === 'rgb(34, 34, 39)' && sbox.padLeft === '0px', sbox);
+  await page.eval(pickerToggle);
+  await sleep(800);
   await page.send('Page.captureScreenshot', { format: 'png' });
   await exposure(page);
 

@@ -1,4 +1,4 @@
-// Public market-data client (ES module). Used by chart.html (src/chart.js), by pro.html
+// Public market-data client (ES module). Used by pro.html and std.html
 // (src/feed.js, src/kline.js) and, in the content script's isolated world, by content.js and the
 // panels (dynamic import).
 // REST: instruments, klines, mark-price klines, tickers, funding / open-interest / long-short
@@ -8,8 +8,7 @@
 export const REST_HOSTS = ['https://api.bybit.com', 'https://api.bytick.com'];
 export const WS_HOSTS = ['wss://stream.bybit.com', 'wss://stream.bytick.com'];
 export const WEB_HOST = 'https://www.bybit.com'; // the market's website (links only)
-export const CHART_EXCHANGE = 'BYBIT'; // the chart widget's code for this market's exchange
-export const WIDGET_URL = 'https://s.tradingview.com/widgetembed/'; // the embedded widget chart (Advanced view / widget mode)
+export const CHART_EXCHANGE = 'BYBIT'; // the exchange code in a market's full name (EXCHANGE:SYMBOL, the popup's status)
 
 const REST_TIMEOUT_MS = 8000;
 export const KLINE_MAX_LIMIT = 1000;
@@ -235,15 +234,16 @@ export function tvSymbolFor(symbol, category) {
 
 /**
  * Maps a site asset to a market.
- * @param {{base:string, market:'perp'|'spot', spotTarget:'spot'|'linear'}} args
+ * @param {{base:string, market:'perp'|'spot'}} args — a spot page shows the spot market (else the perpetual), a
+ *   futures page the perpetual (else the spot market).
  * @returns {Promise<{symbol, category, tvSymbol, tickSize, note}|null>} null when the data source has no market.
  */
-export async function resolveSymbol({ base, market, spotTarget }) {
+export async function resolveSymbol({ base, market }) {
   const B = String(base || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!B) return null;
 
   const categories =
-    market === 'perp' ? ['linear', 'spot'] : spotTarget === 'linear' ? ['linear', 'spot'] : ['spot', 'linear'];
+    market === 'perp' ? ['linear', 'spot'] : ['spot', 'linear'];
   // An all-digit base (the market lists 4USDT) is only looked up verbatim: prefixing a multiplier to it
   // would spell a different number, not a multiplier contract.
   const candidates = /[A-Z]/.test(B) ? candidateBases(B) : [B];
@@ -293,7 +293,7 @@ export async function resolveSymbol({ base, market, spotTarget }) {
 
   if (out.failed) {
     // Network trouble: best guess so the chart can still try. When nothing could be checked this is
-    // categories[0] (= spot only for a spot page with spotTarget 'spot'); otherwise it is the first
+    // categories[0] (the page's own kind of market); otherwise it is the first
     // category we could not check, since the earlier ones are known not to list the asset.
     const category = out.failed;
     const symbol = B + 'USDT';
@@ -594,6 +594,7 @@ export async function fetchBars({ category, symbol, kind = 'last', interval, sta
     if (!Array.isArray(r)) continue;
     const bar = { time: Number(r[0]), open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: mark ? 0 : +r[5] };
     if (Number.isFinite(bar.time) && [bar.open, bar.high, bar.low, bar.close, bar.volume].every(Number.isFinite)) {
+      bar.turnover = !mark && Number.isFinite(+r[6]) ? +r[6] : 0; // the quote currency's volume (USDT)
       out.push(bar);
     }
   }

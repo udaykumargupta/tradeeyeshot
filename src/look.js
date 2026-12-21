@@ -198,6 +198,11 @@ ${tiles.map((t) => `${SCOPE} ${t}`).join(',\n')} {
 }
 ${SCOPE} #main-class-div, ${SCOPE} #main-class-div > div { border-color: var(--tl-look-gutter) !important; }
 ${SCOPE} :is(.tw-divide-x, .tw-divide-y) > :not([hidden]) ~ :not([hidden]) { border-color: var(--tl-look-gutter) !important; }
+/* the chart row (the chart and the order book beside it): the theme's fixed 668 px, the chart panel's height on
+   the theme's own trading page at any window height (the site's is 531 px or more, as tall as its order book) */
+${SCOPE} #main-class-div > div:has(#chart_container):not(:has(h1)) { height: 668px !important; min-height: 668px !important; max-height: none !important; }
+/* spot: the chart has its own fixed-height box under the pair's ticker bar */
+${SCOPE} div[class*="tw-h-[580px]"]:has(> div > #chart_container) { height: 668px !important; min-height: 668px !important; max-height: none !important; }
 /* the funding-rate strip at the bottom */
 ${SCOPE} .tw-sticky.tw-bottom-0, ${SCOPE} .tw-sticky.tw-bottom-0 > .tw-bg-gray-800 { background-color: ${c(B.footer)} !important; }
 
@@ -206,11 +211,12 @@ ${SCOPE} #main-class-div > div:first-child h1 > div:first-child { font-weight: 6
 ${SCOPE} #main-class-div > div:first-child p { font-size: 12px; }
 
 /* order book / last trades switch → the theme's panel tabs: plain text, left-aligned, an orange bar along
-   the bottom edge under the active one. Only the inside of the switch's own box changes. */
-${SCOPE} #main-class-div > div:first-child div:has(> .tw-rounded-lg) {
+   the bottom edge under the active one. Only the inside of the switch's own box changes. The switch is a pair
+   of clickable rounded buttons: the coin picker's search box, rounded too and in the same header, is no tab. */
+${SCOPE} #main-class-div > div:first-child div:has(> .tw-rounded-lg.tw-cursor-pointer + .tw-rounded-lg.tw-cursor-pointer) {
   align-self: stretch; align-items: stretch !important; justify-content: flex-start !important; gap: 20px !important; padding-left: 10px;
 }
-${SCOPE} #main-class-div > div:first-child .tw-rounded-lg {
+${SCOPE} #main-class-div > div:first-child .tw-rounded-lg.tw-cursor-pointer {
   background: transparent !important; border-color: transparent !important; border-radius: 0 !important;
   height: auto !important; padding: 0 1px !important; font-size: 14px !important; font-weight: 500 !important;
   color: var(--tl-look-text2) !important; box-shadow: inset 0 -2px 0 transparent;
@@ -219,14 +225,14 @@ ${SCOPE} #main-class-div > div:first-child .tw-rounded-lg {
   display: flex !important; align-items: center !important; align-self: stretch !important; flex: none !important;
   white-space: nowrap !important; line-height: normal !important;
 }
-${SCOPE} #main-class-div > div:first-child .tw-rounded-lg:is([class*="tw-bg-gold"], [class*="tw-bg-\\[\\#"], [class*="tw-bg-pro-gold"]) {
+${SCOPE} #main-class-div > div:first-child .tw-rounded-lg.tw-cursor-pointer:is([class*="tw-bg-gold"], [class*="tw-bg-\\[\\#"], [class*="tw-bg-pro-gold"]) {
   color: ${c(B.text)} !important; box-shadow: inset 0 -2px 0 var(--tl-look-accent);
 }
-${SCOPE} #main-class-div > div:first-child .tw-rounded-lg:hover { color: ${c(B.text)} !important; }
+${SCOPE} #main-class-div > div:first-child .tw-rounded-lg.tw-cursor-pointer:hover { color: ${c(B.text)} !important; }
 /* the theme's names: "Order Book" and "Recent Trades" (the site's "ORDER BOOK" / "LAST TRADES") */
-${SCOPE} #main-class-div > div:first-child :is(.tw-rounded-lg:has(+ .tw-rounded-lg), .tw-rounded-lg + .tw-rounded-lg) { font-size: 0 !important; }
-${SCOPE} #main-class-div > div:first-child .tw-rounded-lg:has(+ .tw-rounded-lg)::before { content: 'Order Book'; font-size: 14px; text-transform: none; }
-${SCOPE} #main-class-div > div:first-child .tw-rounded-lg + .tw-rounded-lg::before { content: 'Recent Trades'; font-size: 14px; text-transform: none; }
+${SCOPE} #main-class-div > div:first-child :is(.tw-rounded-lg.tw-cursor-pointer:has(+ .tw-rounded-lg.tw-cursor-pointer), .tw-rounded-lg.tw-cursor-pointer + .tw-rounded-lg.tw-cursor-pointer) { font-size: 0 !important; }
+${SCOPE} #main-class-div > div:first-child .tw-rounded-lg.tw-cursor-pointer:has(+ .tw-rounded-lg.tw-cursor-pointer)::before { content: 'Order Book'; font-size: 14px; text-transform: none; }
+${SCOPE} #main-class-div > div:first-child .tw-rounded-lg.tw-cursor-pointer + .tw-rounded-lg.tw-cursor-pointer::before { content: 'Recent Trades'; font-size: 14px; text-transform: none; }
 
 /* the coin picker (the list that opens from the pair name), futures and spot: one dark panel, the search box
    as an input field, the tabs in grey with the chosen one white over the orange bar, plain column titles, no lines

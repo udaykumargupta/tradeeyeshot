@@ -2,9 +2,7 @@
 //
 // Classic script, injected after src/defaults.js into the same isolated world (so it shares
 // globalThis.TL). It works out which instrument a trading site's page shows, finds the site's
-// chart element and covers it with an overlay. In 'widget' and 'native' modes the overlay is an
-// iframe of the extension's own chart.html. In 'pro' mode it is a tabs row over a
-// body whose Chart tab is an iframe of the extension's own pro.html (the Pro chart drawn with the
+// chart element and covers it with an overlay: a tabs row over a body whose Chart tab is an iframe of the extension's own pro.html (the Pro chart drawn with the
 // bundled chart library, src/kline.js) and whose other tabs are src/panels.js. The site's
 // chart is never modified, only covered, and nothing is exposed on the page's window. Turning the
 // extension off removes the cover immediately.
@@ -100,7 +98,7 @@
   }
 
   // The site's chart widget mounts by replacing #chart_container's innerHTML, which would
-  // wipe an overlay placed inside it (and reload chart.html). So the overlay goes on the container's
+  // wipe an overlay placed inside it (and reload our chart page). So the overlay goes on the container's
   // parent, which the widget never rewrites, while the container itself stays the visibility test.
   // A container that exists but is hidden or not mounted yet means "wait", never a fallback search.
   // early: the box counts before the site's chart is in it (only for the cover, which loads nothing).
@@ -112,7 +110,7 @@
   }
 
   // The site server-renders #chart_container empty, and React hydration then deletes every node
-  // it did not render — an overlay added before that is removed again and chart.html loads twice.
+  // it did not render — an overlay added before that is removed again and our chart page loads twice.
   // The site mounts its chart iframe only after hydration, so wait for it; an empty container
   // still counts after SITE_CHART_GRACE_MS so a site chart that never loads cannot block ours.
   // Sticky per element: the widget briefly empties the container whenever it re-creates its widget.
@@ -188,15 +186,27 @@
     return box ? intervalCode(box.textContent) : null;
   }
 
-  // Sets the site's chart to `code` through its own interval menu (codes it lacks are left alone).
+  // Sets the site's chart to `code` through its own interval menu (codes it lacks are left alone). One change at a
+  // time: a code asked for while the menu is busy with an earlier one is set right after it (the latest wins).
+  const SITE_ECHO_MS = 10000; // the site chart's header can show an interval we set a second or more later
+  const siteAsks = new Map(); // code → ms we last set the site's chart to it
+  let siteLastAsk = null; // the latest of them
   let siteIntervalBusy = false;
-  let siteAsked = { code: null, at: 0 }; // the interval we last set on the site's chart (its header follows later)
+  let siteWanted = null;
+  const askedRecently = (code, ms = SITE_ECHO_MS) => siteAsks.has(code) && Date.now() - siteAsks.get(code) < ms;
   async function setSiteInterval(code) {
+    if (siteIntervalBusy) {
+      siteWanted = code;
+      return;
+    }
     const doc = siteChartDoc();
     const btn = siteIntervalButton(doc);
-    if (!btn || siteIntervalBusy || readSiteInterval() === code) return;
+    if (!btn) return;
+    // already there, unless another interval was set lately and the header has not caught up with it yet
+    const shown = readSiteInterval();
+    const otherInFlight = siteLastAsk !== null && siteLastAsk !== code && shown !== siteLastAsk && askedRecently(siteLastAsk);
+    if (shown === code && !otherInFlight) return;
     siteIntervalBusy = true;
-    siteAsked = { code, at: Date.now() };
     // The site's menu takes the keyboard focus into its (covered) chart: give it back to where it was (our
     // chart, usually), or the Pro chart's shortcuts would go to the site's chart until the user clicks ours.
     const focused = document.activeElement;
@@ -207,8 +217,12 @@
         await new Promise((r) => setTimeout(r, 25));
         item = [...doc.querySelectorAll(`[data-value="${CSS.escape(code)}"]`)].find((e) => e.offsetParent && !e.closest('#header-toolbar-intervals'));
       }
-      if (item) item.click();
-      else btn.click(); // not on the site's list: close its menu again
+      if (item) {
+        for (const [c, t] of siteAsks) if (Date.now() - t >= SITE_ECHO_MS) siteAsks.delete(c);
+        siteAsks.set(code, Date.now());
+        siteLastAsk = code;
+        item.click();
+      } else btn.click(); // not on the site's list: close its menu again
     } finally {
       siteIntervalBusy = false;
       // The site's chart frame can hold the real keyboard focus while this page still names our frame as its
@@ -240,17 +254,14 @@
         if (Date.now() < until) setTimeout(guardFocus, 50);
       };
       setTimeout(guardFocus, 50);
+      const next = siteWanted;
+      siteWanted = null;
+      if (next && next !== code) setSiteInterval(next).catch((e) => console.warn(LOG, 'setting the site chart interval failed', e));
     }
   }
 
-  // The Advanced view's widget takes the classic interval codes.
-  function widgetInterval(code) {
-    const c = code === '1S' ? '1' : code === '1D' ? 'D' : code === '1W' ? 'W' : code;
-    return TL.INTERVALS.some((i) => i.code === c) ? c : null;
-  }
-
-  // The Pro chart's interval changed (picked there, in the popup, or on the site's chart): tell the side
-  // that doesn't know yet, and rebuild the Advanced view at it when it is next shown.
+  // The interval changed (picked in the Pro chart, in the Standard view, in the popup, or on the site's chart):
+  // tell the sides that don't know yet. The Standard view (std.html) hears every change; it ignores its own.
   function shareInterval(bv, code, { toChart = false, toSite = false } = {}) {
     if (!bv || !code) return;
     bv.iv = code;
@@ -261,10 +272,9 @@
       else bv.ivPending = code;
     }
     if (toSite) setSiteInterval(code).catch((e) => console.warn(LOG, 'setting the site chart interval failed', e));
-    if (bv.tvFrame && bv.tvFrameIv !== widgetInterval(code)) {
-      bv.tvFrame.remove();
-      bv.tvFrame = null;
-      renderChartView();
+    if (bv.tvFrame) {
+      if (bv.tvReady && bv.tvFrame.contentWindow) bv.tvFrame.contentWindow.postMessage({ source: 'tl-content', type: 'interval', code }, EXT_ORIGIN);
+      else bv.tvPending = code;
     }
   }
 
@@ -273,11 +283,22 @@
     const bv = state.bv;
     if (!bv || (bv.phase !== 'ready' && bv.phase !== 'loading')) return;
     const code = readSiteInterval();
-    if (!code || code === bv.siteIv) return;
+    if (!code) return;
+    // the header has shown the latest interval we set for a while (it may never have moved, e.g. back where it
+    // started): the earlier ones are done, so the site's own change to one of them is no echo of ours
+    if (code === siteLastAsk && siteAsks.size > 1 && !siteIntervalBusy && !siteWanted && askedRecently(code) && !askedRecently(code, 3000)) {
+      for (const c of [...siteAsks.keys()]) if (c !== code) siteAsks.delete(c);
+    }
+    if (code === bv.siteIv) return;
     bv.siteIv = code;
-    // the site's chart reaching the interval we set on it (its header can follow a second or more later, after
-    // the user has picked another one here, e.g. 1s that the site lacks): our own change coming back, not the site's
-    if (code === siteAsked.code && Date.now() - siteAsked.at < 10000) return;
+    // the site's chart reaching an interval we set on it (its header can follow a second or more later, after the
+    // user has picked another one here): our own change coming back, not the site's — any we set lately, not only
+    // the last (two quick picks: the first one's header can show after the second was set)
+    if (askedRecently(code)) {
+      // caught up with the latest one: what the header shows from now on is the site's own doing
+      if (code === siteLastAsk && !siteIntervalBusy && !siteWanted) siteAsks.clear();
+      return;
+    }
     if (code !== bv.iv) shareInterval(bv, code, { toChart: true });
   }
 
@@ -295,8 +316,7 @@
   const NAV_COVER_MS = 2500; // after an in-page navigation, how long a page still being worked out stays covered
   const THEME_BG = { dark: '#101014', light: '#ffffff' };
 
-  // What the overlay shows: chart.html ('widget'/'native' modes) or the Pro view ('pro' mode).
-  const VIEW_FRAME = 'frame';
+  // What the overlay shows: the Pro view (the only one since 1.3).
   const VIEW_PRO = 'pro';
 
   const state = {
@@ -310,10 +330,8 @@
     host: null, // element we decorate (overlay/pill parent)
     hostBackup: null, // original inline styles of `host`
     overlay: null,
-    view: null, // VIEW_FRAME | VIEW_PRO: what the overlay's content was built for
-    contentKey: null, // instrument (+ spot target, pro view) the overlay's content was built for
-    frame: null, // chart.html iframe: the frame view, or the pro view's fallback
-    frameKey: null, // instrument key whose chart.html the current frame shows
+    view: null, // VIEW_PRO once the overlay has content
+    contentKey: null, // instrument the overlay's content was built for
     shell: null, // pro view: { tabsEl, body, chartPane, panelPane, … } (section 5)
     bv: null, // pro view: the Pro chart of the current instrument (section 5)
     overlayAttachedKey: null, // key the overlay last sat in a host for (detects page removals)
@@ -324,10 +342,11 @@
   };
 
   const userHidden = new Set(); // keys where the user clicked "Original"
-  const unsupported = new Set(); // keys chart.html could not find in the market data
+  const unsupported = new Set(); // keys with no market data, or whose Pro chart could not start
   const unsupportedSince = new Map(); // key → ms when its "No market data" pill first showed
   const resolvedByKey = new Map(); // key → { symbol, category, tvSymbol, note }
   const reasonByKey = new Map(); // key → unsupported reason
+  const pillLabelByKey = new Map(); // key → the pill's label when it is not "No market data"
   const reattachTimes = [];
   let reattachBlockedUntil = 0;
   let titleKey = null; // last title-derived instrument key, and since when it has held
@@ -343,11 +362,6 @@
 
   function themeBg() {
     return THEME_BG[state.settings.theme] || THEME_BG.dark;
-  }
-
-  function chartSrc(p) {
-    const params = new URLSearchParams({ site: p.site, base: p.base, quote: p.quote, market: p.market });
-    return chrome.runtime.getURL('chart.html') + '?' + params;
   }
 
   // Moves `node` under `host`, keeping an iframe's document alive when the browser supports
@@ -431,8 +445,8 @@
     f.setAttribute(attr, '');
     f.setAttribute('allow', 'clipboard-write; fullscreen');
     f.title = 'Pro chart';
-    // color-scheme matches chart.html's (normal): Chrome paints an opaque canvas behind a frame whose
-    // color scheme differs from its <iframe>'s, which would show while chart.html is still themeless.
+    // color-scheme matches our chart pages' (normal): Chrome paints an opaque canvas behind a frame whose
+    // color scheme differs from its <iframe>'s, which would show while our page is still themeless.
     f.style.cssText =
       'width:100%;height:100%;border:0;margin:0;padding:0;display:block;background:transparent;color-scheme:normal;';
     f.src = src; // set before insertion: the first load of a new frame adds no history entry
@@ -455,12 +469,6 @@
     return true;
   }
 
-  // Spot pages can map to a different market when spotTarget changes, so in the pro view the
-  // spot target is part of what the content was built for (chart.html re-resolves by itself).
-  function proContentKey(parsed, key) {
-    return parsed.market === 'spot' ? `${key}|${state.settings.spotTarget}` : key;
-  }
-
   function attachOverlay(host, parsed, key) {
     claimHost(host);
     if (!state.overlay) state.overlay = createOverlay();
@@ -470,8 +478,8 @@
 
     // A new instrument (or view) gets brand-new content, inserted after the overlay is in place so it
     // loads exactly once. Unrelated syncs never touch it, so the chart is never reloaded by them.
-    const view = state.settings.mode === 'pro' ? VIEW_PRO : VIEW_FRAME;
-    const contentKey = view === VIEW_PRO ? proContentKey(parsed, key) : key;
+    const view = VIEW_PRO;
+    const contentKey = key;
     const keyChanged = state.view !== view || state.contentKey !== contentKey;
     if (keyChanged) {
       reattachTimes.length = 0; // the re-attach budget is per instrument
@@ -490,19 +498,11 @@
     if (keyChanged) {
       state.view = view;
       state.contentKey = contentKey;
-      if (view === VIEW_FRAME) {
-        overlay.style.display = 'block';
-        const frame = createFrame(chartSrc(parsed));
-        overlay.appendChild(frame);
-        state.frame = frame;
-        state.frameKey = key;
-      } else {
-        if (!state.shell) state.shell = createShell(overlay);
-        startBv(state.shell, parsed, key);
-        renderTabs();
-        renderChartView();
-      }
-      console.info(LOG, `showing the chart for ${key}${view === VIEW_PRO ? ' (Pro view)' : ''}`);
+      if (!state.shell) state.shell = createShell(overlay);
+      startBv(state.shell, parsed, key);
+      renderTabs();
+      renderChartView();
+      console.info(LOG, `showing the chart for ${key}`);
     } else if (!kept && state.bv && state.bv.phase === 'ready') {
       // Re-inserted rather than moved: pro.html reloads by itself and says 'ready' again.
       state.bv.phase = 'loading';
@@ -513,8 +513,8 @@
   // The overlay over `host` without new content (see sync: an instrument still settling). A chart of
   // another instrument is taken out (the tabs row stays), so the cover never shows the wrong market.
   function coverHost(host, key) {
-    const shownKey = state.bv ? state.bv.key : state.frameKey;
-    if (shownKey && shownKey !== key) clearOverlayContent(state.view === VIEW_PRO ? VIEW_PRO : null);
+    const shownKey = state.bv ? state.bv.key : null;
+    if (shownKey && shownKey !== key) clearOverlayContent(VIEW_PRO);
     claimHost(host);
     if (!state.overlay) state.overlay = createOverlay();
     const bg = themeBg();
@@ -525,9 +525,6 @@
   // Empties the overlay (keeps the pro view's tabs row when the next content is a pro view too).
   function clearOverlayContent(nextView) {
     stopBv(state.bv);
-    if (state.frame) state.frame.remove();
-    state.frame = null;
-    state.frameKey = null;
     if (state.shell && nextView !== VIEW_PRO) removeShell();
     state.view = null;
     state.contentKey = null;
@@ -560,6 +557,7 @@
     pill.setAttribute(ATTR_PILL, kind);
     pill.style.cssText = PILL_CSS;
     pill.textContent = kind === 'hidden' ? 'Show Pro chart' : 'No market data';
+    pill.dataset.kind = kind;
     stopPresses(pill);
     pill.addEventListener('click', guard((e) => {
       e.preventDefault();
@@ -569,10 +567,11 @@
       if (kind === 'hidden') {
         userHidden.delete(key);
       } else {
-        // Retry: let chart.html (or the pro view) resolve the instrument again.
+        // Retry: the Pro chart resolves and loads the instrument again.
         unsupported.delete(key);
         unsupportedSince.delete(key);
         reasonByKey.delete(key);
+        pillLabelByKey.delete(key);
       }
       syncNow();
     }));
@@ -591,6 +590,8 @@
         ? 'Cover this chart with the Pro chart again'
         : (reasonByKey.get(key) || `No market data for ${parsed.base}`) + ' (click to retry)';
     if (state.pill.title !== tip) state.pill.title = tip;
+    const label = kind === 'hidden' ? 'Show Pro chart' : pillLabelByKey.get(key) || 'No market data';
+    if (state.pill.textContent !== label) state.pill.textContent = label;
     if (state.pill.parentNode !== host) moveInto(host, state.pill);
   }
 
@@ -611,12 +612,14 @@
     return Date.now() - since < UNSUPPORTED_PILL_MS;
   }
 
-  // Back to the site's chart, with the "No market data" pill.
-  function markUnsupported(key, reason) {
+  // Back to the site's chart, with the "No market data" pill (or another label, e.g. "Pro chart unavailable").
+  function markUnsupported(key, reason, label = null) {
     unsupported.add(key);
     unsupportedSince.delete(key);
     reasonByKey.set(key, reason);
-    console.info(LOG, 'no market data:', key, reason);
+    if (label) pillLabelByKey.set(key, label);
+    else pillLabelByKey.delete(key);
+    console.info(LOG, label ? `${label}:` : 'no market data:', key, reason);
     syncNow();
   }
 
@@ -633,17 +636,16 @@
   // an iframe of pro.html (src/kline.js: the Pro chart's toolbar, drawing tools, legend and bottom bar on
   // the bundled chart library, fed from the public market API by src/feed.js). The pair is resolved here first, so the
   // iframe loads exactly once per instrument; it reports {source:'tl-chart', type:'ready'}. When it
-  // can't be shown, the Chart tab shows chart.html instead (its widget mode).
+  // can't start, the site's own chart comes back with a "Pro chart unavailable" pill (fallbackBv).
 
   const ATTR_TABS = 'data-tl-tabs';
   const ATTR_BODY = 'data-tl-body';
   const ATTR_CHART_HOST = 'data-tl-chart-host';
   const ATTR_CHART = 'data-tl-chart'; // the pro.html iframe
   const CHART_READY_TIMEOUT_MS = 20000; // no 'ready' from pro.html by then ⇒ fallback
-  const FALLBACK_NOTE = 'Pro chart unavailable on this page — showing the widget chart';
   const UI_FONT = '"TL Inter",Inter,-apple-system,"system-ui",Roboto,Arial,sans-serif';
-  const ATTR_VIEW_FRAME = 'data-tl-view'; // the Advanced and Depth views' iframes
-  // The Chart tab's views, in the order shown: the widget chart ("Standard"), the Pro chart ("TradeView", the
+  const ATTR_VIEW_FRAME = 'data-tl-view'; // the Standard and Depth views' iframes
+  // The Chart tab's views, in the order shown: the simple chart ("Standard"), the Pro chart ("TradeView", the
   // default) and the depth chart. The ids are the stored chartView values (unchanged, so saved choices carry over).
   const CHART_VIEWS = [
     ['advanced', 'Standard'],
@@ -924,9 +926,10 @@
     for (const [id, b] of sh.views) b.setAttribute('aria-pressed', String(id === view));
     const bv = state.bv;
     if (!bv || bv.phase === 'gone') return;
-    if (view === 'advanced' && !bv.tvFrame) {
-      bv.tvFrameIv = widgetInterval(bv.iv);
-      bv.tvFrame = viewFrame(chartSrc(bv.parsed) + '&force=widget&bare=1' + (bv.tvFrameIv ? `&iv=${bv.tvFrameIv}` : ''));
+    if (view === 'advanced' && !bv.tvFrame && bv.resolved) {
+      bv.tvReady = false;
+      bv.tvPending = null;
+      bv.tvFrame = viewFrame(chartPageSrc(bv.resolved, 'std.html', bv.iv));
       sh.chartPane.append(bv.tvFrame);
     }
     if (view === 'depth' && !bv.depthFrame && bv.resolved) {
@@ -939,8 +942,7 @@
     }
     const standard = view === 'standard';
     bv.host.style.visibility = standard ? 'visible' : 'hidden';
-    if (bv.frame) bv.frame.style.visibility = standard ? 'visible' : 'hidden';
-    if (bv.label) bv.label.style.visibility = standard || (view === 'depth' && !bv.resolved) ? 'visible' : 'hidden';
+    if (bv.label) bv.label.style.visibility = standard || (view !== 'standard' && !bv.resolved) ? 'visible' : 'hidden';
     if (bv.tvFrame) bv.tvFrame.style.visibility = view === 'advanced' ? 'visible' : 'hidden';
   }
 
@@ -978,7 +980,7 @@
         note: r.note,
       };
     }
-    if (bv.phase === 'error' || bv.phase === 'fallback') return { error: 'Market data is unavailable' };
+    if (bv.phase === 'error') return { error: 'Market data is unavailable' };
     return null;
   }
 
@@ -990,7 +992,7 @@
   // ── 5b. The Pro chart of one instrument ──
   //
   // bv.phase: 'resolving' (looking the pair up) → 'loading' (pro.html created, waiting for its
-  // 'ready') → 'ready'; or 'fallback' (chart.html shown), 'error' (lookup failed, Retry offered),
+  // 'ready') → 'ready'; or 'error' (lookup failed, Retry offered),
   // 'gone' (replaced). Every async step re-checks state.bv === bv.
 
   function newChartHost() {
@@ -1037,13 +1039,14 @@
       host: newChartHost(),
       label: null,
       chart: null, // the pro.html iframe
-      frame: null, // fallback chart.html
-      tvFrame: null, // Advanced view: chart.html forced to its widget mode, without its header
+      tvFrame: null, // the Standard view: std.html (the simple chart), kept once loaded
       depthFrame: null, // Depth view: depth.html (only while that view is shown: it streams the order book)
       iv: null, // the Pro chart's interval (shared with the site's chart)
       siteIv: null, // the site's chart's interval when last read
-      tvFrameIv: null, // the interval the Advanced view was opened at
+      tvReady: false, // std.html said 'ready' (it takes interval messages from then on)
+      tvPending: null, // an interval for std.html that came before its 'ready'
       ivPending: null, // an interval for pro.html that came before its 'ready'
+      chartPicks: [], // intervals picked in pro.html, until their saves come back as settings changes
       resolved: null, // { symbol, category, priceDecimals, volumeDecimals, … }
       tvSymbol: '',
       error: '',
@@ -1068,14 +1071,6 @@
     bv.chart = null;
     if (bv.label) bv.label.remove();
     bv.label = null;
-    if (bv.frame) {
-      bv.frame.remove();
-      if (state.frame === bv.frame) {
-        state.frame = null;
-        state.frameKey = null;
-      }
-      bv.frame = null;
-    }
     if (state.bv === bv) state.bv = null;
   }
 
@@ -1090,23 +1085,12 @@
     updatePanelsInstrument();
   }
 
-  // Shows chart.html (widget mode) in the Chart tab instead of the Pro chart.
+  // The Pro chart could not start on this page: the site's own chart comes back, with a "Pro chart unavailable"
+  // pill for a few seconds (a click on it tries again).
   function fallbackBv(bv, reason) {
-    if (state.bv !== bv || bv.phase === 'fallback' || bv.phase === 'gone' || !state.shell) return;
-    console.warn(LOG, `Pro chart unavailable (${reason}); showing the widget chart instead`);
-    clearTimeout(bv.timer);
-    bv.timer = 0;
-    bv.phase = 'fallback';
-    bv.host.remove();
-    bv.chart = null;
-    setChartLabel(bv, null);
-    const frame = createFrame(chartSrc(bv.parsed));
-    state.shell.chartPane.append(frame);
-    bv.frame = frame;
-    state.frame = frame;
-    state.frameKey = bv.key;
-    updatePanelsInstrument();
-    renderChartView();
+    if (state.bv !== bv || bv.phase === 'gone') return;
+    console.warn(LOG, `Pro chart unavailable (${reason}); showing the site's own chart`);
+    markUnsupported(bv.key, `Pro chart unavailable on this page: ${reason}`, 'Pro chart unavailable');
   }
 
   // Number of decimals in a step such as "0.001", "0.5", "1" or "1e-8".
@@ -1172,7 +1156,7 @@
     const { base, market } = bv.parsed;
     let r;
     try {
-      r = await mod.resolveSymbol({ base, market, spotTarget: state.settings.spotTarget });
+      r = await mod.resolveSymbol({ base, market });
     } catch (e) {
       if (!alive()) return;
       console.warn(LOG, 'resolveSymbol failed', e);
@@ -1202,7 +1186,7 @@
     renderChartView();
   }
 
-  function chartPageSrc(resolved) {
+  function chartPageSrc(resolved, page = 'pro.html', interval = null) {
     const q = new URLSearchParams({
       symbol: resolved.symbol,
       category: resolved.category,
@@ -1211,9 +1195,9 @@
     });
     if (resolved.tickSize) q.set('ts', resolved.tickSize);
     q.set('mirror', '1');
-    const iv = readSiteInterval();
+    const iv = interval || readSiteInterval();
     if (iv) q.set('iv', iv);
-    return chrome.runtime.getURL('pro.html') + '?' + q;
+    return chrome.runtime.getURL(page) + '?' + q;
   }
 
   // The chart itself: pro.html in an iframe (created once per instrument, so it loads once).
@@ -1422,7 +1406,7 @@
     return String(v).slice(0, max);
   }
 
-  // Our chart.html or pro.html iframe (both the sending window and its origin must match).
+  // Our pro.html or std.html iframe (both the sending window and its origin must match).
   function onWindowMessage(event) {
     if (!EXT_ORIGIN || event.origin !== EXT_ORIGIN || event.source === window) return;
     const bv = state.bv;
@@ -1437,38 +1421,38 @@
         if (pending && pending !== bv.iv) shareInterval(bv, pending, { toChart: true });
         followSiteInterval();
       } else if (d.type === 'interval' && TL.TV_INTERVALS.some((i) => i.code === d.code)) {
+        bv.chartPicks.push({ code: d.code, at: Date.now() }); // its save comes back as a settings change: see init
         shareInterval(bv, d.code, { toSite: true });
       } else if (d.type === 'failed') fallbackBv(bv, `the chart page failed: ${str(d.reason, 200) || 'unknown reason'}`);
       return;
     }
-    const frame = state.frame;
-    if (!frame || !EXT_ORIGIN || event.source !== frame.contentWindow) return;
-    if (event.origin !== EXT_ORIGIN) return;
-    const d = event.data;
-    if (!d || typeof d !== 'object' || d.source !== 'tl-chart') return;
-    const key = state.frameKey; // the instrument this frame was loaded for
-    if (!key) return;
-
-    if (d.type === 'resolved') {
-      resolvedByKey.set(key, {
-        symbol: str(d.symbol, 64),
-        category: str(d.category, 16),
-        tvSymbol: str(d.tvSymbol, 80),
-        note: str(d.note),
-      });
-      reasonByKey.delete(key);
-    } else if (d.type === 'unsupported') {
-      markUnsupported(key, str(d.reason) || `No market data for ${str(d.base, 40)}`);
-    } else if (d.type === 'show-original') {
-      showOriginal(key);
+    if (bv && bv.tvFrame && event.source === bv.tvFrame.contentWindow) {
+      const d = event.data;
+      if (!d || typeof d !== 'object' || d.source !== 'tl-chart') return;
+      if (d.type === 'ready') {
+        bv.tvReady = true;
+        const pending = bv.tvPending;
+        bv.tvPending = null;
+        const at = TL.TV_INTERVALS.some((i) => i.code === d.interval) ? d.interval : null;
+        const want = pending || bv.iv;
+        if (want && want !== at) bv.tvFrame.contentWindow.postMessage({ source: 'tl-content', type: 'interval', code: want }, EXT_ORIGIN);
+      } else if (d.type === 'interval' && TL.TV_INTERVALS.some((i) => i.code === d.code)) {
+        // picked in the Standard view: the Pro chart and the site's chart follow, and it is saved as the choice
+        // (that save comes back as a settings change: it is ours, see init)
+        bv.chartPicks.push({ code: d.code, at: Date.now() });
+        shareInterval(bv, d.code, { toChart: true, toSite: true });
+        TL.saveSettings({ tvInterval: d.code }).catch((e) => console.warn(LOG, 'saving the interval failed', e));
+      } else if (d.type === 'failed') {
+        console.warn(LOG, `the Standard view failed: ${str(d.reason, 200) || 'unknown reason'}`);
+      }
+      return;
     }
   }
 
   // True when the overlay currently shows (or is loading) the chart of `key`.
   function overlayShows(key) {
     if (!state.overlay || !state.overlay.isConnected) return false;
-    if (state.view === VIEW_PRO) return !!state.bv && state.bv.key === key;
-    return state.frameKey === key;
+    return !!state.bv && state.bv.key === key;
   }
 
   function buildStatus() {
@@ -1476,7 +1460,7 @@
     const parsed = parsePage(location, document.title);
     const key = parsed ? instrumentKey(parsed) : null;
     const s = state.settings;
-    const bv = state.view === VIEW_PRO && state.bv && state.bv.key === key ? state.bv : null;
+    const bv = state.bv && state.bv.key === key ? state.bv : null;
     let status;
     if (!s.enabled) status = 'disabled';
     else if (!parsed) status = 'no-symbol';
@@ -1489,8 +1473,7 @@
     let note = (res && res.note) || null;
     if (bv && status === 'active') {
       // The popup reads a missing tvSymbol as "Loading Pro chart…".
-      if (bv.phase !== 'ready' && bv.phase !== 'fallback') tvSymbol = null;
-      if (bv.phase === 'fallback') note = [FALLBACK_NOTE, note].filter(Boolean).join(' · ');
+      if (bv.phase !== 'ready') tvSymbol = null;
     } else if (bv && status === 'error') {
       note = bv.error || null;
     }
@@ -1499,7 +1482,6 @@
       base: parsed ? parsed.base : null,
       quote: parsed ? parsed.quote : null,
       market: parsed ? parsed.market : null,
-      mode: s.mode,
       status,
       symbol: (res && res.symbol) || null,
       tvSymbol,
@@ -1553,7 +1535,7 @@
   const onNavigation = guard(() => scheduleSync(0));
 
   // The extension was reloaded/removed: this orphaned script can no longer talk to it, and the
-  // chart.html URL is dead, so restore the site's chart and stop.
+  // chart pages' URLs are dead, so restore the site's chart and stop.
   function teardown(reason) {
     if (state.dead) return;
     state.dead = true;
@@ -1589,7 +1571,22 @@
     TL.onSettingsChanged(guard((settings) => {
       const ivPicked = settings.tvInterval !== state.settings.tvInterval;
       state.settings = settings;
-      if (ivPicked && state.bv) shareInterval(state.bv, settings.tvInterval, { toChart: true, toSite: true }); // the popup's interval list
+      if (ivPicked && state.bv) {
+        // The Pro chart saves each interval picked in it: that save, coming back here (in order, a moment later),
+        // is not a new choice — the chart and the site's chart have it already (or a newer pick), and sending it
+        // back to the chart after a quicker second pick would step it back. Anything else is the popup's interval
+        // list (or another tab's chart): share it; saves of the chart's picks still to come are then later
+        // choices than it, so they are shared too.
+        const bv = state.bv;
+        const now = Date.now();
+        bv.chartPicks = bv.chartPicks.filter((pk) => now - pk.at < 10000);
+        const i = bv.chartPicks.findIndex((pk) => pk.code === settings.tvInterval);
+        if (i >= 0) bv.chartPicks.splice(0, i + 1);
+        else {
+          bv.chartPicks = [];
+          shareInterval(bv, settings.tvInterval, { toChart: true, toSite: true });
+        }
+      }
       renderChartView(); // Standard / TradeView / Depth chosen here or in another tab
       syncNow(); // turning the extension off restores the original chart at once
     }));

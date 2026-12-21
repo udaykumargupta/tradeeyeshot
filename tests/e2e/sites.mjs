@@ -1,7 +1,10 @@
 // The live pages and services the e2e tests use. Addresses live here and in the extension's own config
 // (src/sites.js for the sites, src/market.js for the market data), nowhere else in the tests.
-export { REST_HOSTS, WS_HOSTS, WEB_HOST, CHART_EXCHANGE, WIDGET_URL } from '../../src/market.js';
-import { REST_HOSTS, WS_HOSTS, WIDGET_URL } from '../../src/market.js';
+export { REST_HOSTS, WS_HOSTS, WEB_HOST, CHART_EXCHANGE } from '../../src/market.js';
+import { REST_HOSTS, WS_HOSTS } from '../../src/market.js';
+
+// The embedded chart widget versions before 1.3 loaded (no longer used: e2e-pro checks nothing requests it).
+export const WIDGET_URL = 'https://s.tradingview.com/widgetembed/';
 
 export const SITE = 'https://coinswitch.co'; // site1 in src/sites.js
 export const sitePage = (path) => SITE + path;

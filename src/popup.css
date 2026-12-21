@@ -278,12 +278,6 @@ h2 {
   text-transform: uppercase;
 }
 
-.row-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
 .check {
   display: flex;
   align-items: center;
@@ -299,11 +293,6 @@ h2 {
   margin: 0;
   accent-color: var(--accent);
   cursor: pointer;
-}
-
-/* Mark-price line applies to the Pro and Native charts; dim it (still editable) in widget mode. */
-.check.is-inactive {
-  color: var(--muted);
 }
 
 /* Inline "Label  [select]" rows. */
@@ -338,10 +327,6 @@ select {
   appearance: none;
 }
 
-.row-2 select {
-  width: 78px;
-}
-
 .group > .field select {
   width: 140px;
 }
@@ -351,69 +336,6 @@ select:hover {
 }
 
 select:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-/* Segmented Pro / Advanced / Native toggle built from native radios (keyboard arrows work). */
-.segmented {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
-  background: var(--control);
-}
-
-.segmented label {
-  position: relative;
-  cursor: pointer;
-}
-
-.segmented input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.segmented span {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 4px 4px 5px;
-  border-radius: 6px;
-  text-align: center;
-}
-
-.segmented b {
-  font-weight: 600;
-}
-
-.segmented small {
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 1.25;
-}
-
-.segmented label:hover input:not(:checked) + span {
-  background: var(--control-hover);
-}
-
-.segmented input:checked + span {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-
-.segmented input:checked + span small {
-  color: rgba(23, 24, 30, 0.72);
-}
-
-.segmented input:focus-visible + span {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }

@@ -1,5 +1,5 @@
-// Shared settings contract. Loaded as a classic script by the content script,
-// chart.html and popup.html, so everything hangs off globalThis.TL.
+// Shared settings contract. Loaded as a classic script by the content script, the chart pages
+// and popup.html, so everything hangs off globalThis.TL.
 (function () {
   const TL = (globalThis.TL = globalThis.TL || {});
 
@@ -12,22 +12,6 @@
   TL.LAYOUTS_KEY = 'tl_kline_layouts_v1';
   // Written by version 1.1 (its chart-library chart); unusable since 1.2, removed by pro.html.
   TL.OBSOLETE_LOCAL_KEYS = Object.freeze(['tl_tv_layouts_v1', 'tl_tv_settings_v1']);
-
-  TL.MODES = Object.freeze(['pro', 'widget', 'native']);
-
-  // Codes valid for both the market API's klines and the widget chart (widget/native modes).
-  TL.INTERVALS = Object.freeze([
-    { code: '1', label: '1m' },
-    { code: '3', label: '3m' },
-    { code: '5', label: '5m' },
-    { code: '15', label: '15m' },
-    { code: '30', label: '30m' },
-    { code: '60', label: '1h' },
-    { code: '120', label: '2h' },
-    { code: '240', label: '4h' },
-    { code: 'D', label: '1D' },
-    { code: 'W', label: '1W' },
-  ]);
 
   // Pro mode: the intervals of the Pro chart's interval bar ('1S' = 1 s bars, perpetual last price only).
   // Codes are widget-style resolutions.
@@ -49,8 +33,7 @@
   ]);
 
   // Pro mode: chart styles of the toolbar's chart-type menu, in the widget's numbering (the codes
-  // version 1.1 stored). Only pro.html draws them: the widget and native modes
-  // (chart.html) and the popup never read tvChartType, so any stored code is harmless there.
+  // version 1.1 stored). Only pro.html draws them.
   TL.TV_CHART_TYPES = Object.freeze([
     { code: 1, label: 'Candles' },
     { code: 9, label: 'Hollow candles' },
@@ -61,22 +44,22 @@
     { code: 8, label: 'Heikin Ashi' },
   ]);
 
-  // Pro mode's chart views: the Pro chart, the widget chart (Advanced), the depth chart.
+  // Pro mode's chart views (ids kept from earlier versions): 'standard' = the Pro chart (shown as "TradeView"),
+  // 'advanced' = the simple chart of std.html (shown as "Standard"), 'depth' = the depth chart.
   TL.CHART_VIEWS = Object.freeze(['standard', 'advanced', 'depth']);
 
   TL.DEFAULTS = Object.freeze({
     enabled: true,
-    mode: 'pro', // 'pro' | 'widget' | 'native'
-    interval: '15', // widget/native modes: one of TL.INTERVALS[].code
     theme: 'dark', // 'dark' | 'light'
-    spotTarget: 'spot', // spot pages map to the market's 'spot' or 'linear' (perpetual)
     showMark: true, // pro/native modes: overlay the mark price on perpetuals
     tvInterval: '30', // pro mode: one of TL.TV_INTERVALS[].code
     tvPinned: Object.freeze(['1S', '1', '5', '15', '30', '60', '240', '1D', '1W', '1M']), // pro toolbar row
     tvChartType: 1, // pro mode: one of TL.TV_CHART_TYPES[].code
     priceSource: 'last', // pro mode main series: 'last' traded price | 'mark' price (perpetuals)
     proTheme: true, // restyle the whole trading site's page in the Pro theme's colours and font (src/look.js)
-    chartView: 'standard', // pro mode Chart tab: 'standard' (the pro chart) | 'advanced' (the widget) | 'depth' (depth chart)
+    chartView: 'standard', // pro mode Chart tab: 'standard' (the Pro chart) | 'advanced' (the simple chart) | 'depth' (depth chart)
+    stdChartType: 'candle', // the simple chart (std.html): 'candle' | 'area'
+    stdPriceSource: 'last', // the simple chart's series: 'last' traded price | 'mark' price (perpetuals)
     bookSideBySide: false, // Pro theme: the order book's side-by-side view (bids left, asks right; src/look-book.js)
   });
 
@@ -102,14 +85,13 @@
     if (typeof merged.proTheme !== 'boolean') merged.proTheme = TL.DEFAULTS.proTheme;
     if (!TL.CHART_VIEWS.includes(merged.chartView)) merged.chartView = TL.DEFAULTS.chartView;
     if (typeof merged.bookSideBySide !== 'boolean') merged.bookSideBySide = TL.DEFAULTS.bookSideBySide;
-    if (!TL.INTERVALS.some((i) => i.code === merged.interval)) merged.interval = TL.DEFAULTS.interval;
-    if (!TL.MODES.includes(merged.mode)) merged.mode = TL.DEFAULTS.mode;
     if (merged.theme !== 'dark' && merged.theme !== 'light') merged.theme = TL.DEFAULTS.theme;
-    if (merged.spotTarget !== 'spot' && merged.spotTarget !== 'linear') merged.spotTarget = TL.DEFAULTS.spotTarget;
     if (!isTvInterval(merged.tvInterval)) merged.tvInterval = TL.DEFAULTS.tvInterval;
     merged.tvPinned = validPinned(merged.tvPinned) || [...TL.DEFAULTS.tvPinned]; // always a fresh, mutable array
     if (!TL.TV_CHART_TYPES.some((t) => t.code === merged.tvChartType)) merged.tvChartType = TL.DEFAULTS.tvChartType;
     if (merged.priceSource !== 'last' && merged.priceSource !== 'mark') merged.priceSource = TL.DEFAULTS.priceSource;
+    if (merged.stdChartType !== 'candle' && merged.stdChartType !== 'area') merged.stdChartType = TL.DEFAULTS.stdChartType;
+    if (merged.stdPriceSource !== 'last' && merged.stdPriceSource !== 'mark') merged.stdPriceSource = TL.DEFAULTS.stdPriceSource;
     return merged;
   };
 
@@ -134,20 +116,10 @@
     return out;
   };
 
-  // Version 1.0 saved its full settings on every change, so its default mode 'widget' is stored
-  // for anyone who changed anything. Such settings (they predate Pro mode, so have no tvInterval)
-  // start in the new default once; the next save stores tvInterval, and a mode chosen since is kept.
-  function migrate(stored) {
-    if (stored && typeof stored === 'object' && !('tvInterval' in stored) && stored.mode === 'widget') {
-      return Object.assign({}, stored, { mode: TL.DEFAULTS.mode });
-    }
-    return stored;
-  }
-
   TL.loadSettings = async function () {
     try {
       const got = await chrome.storage.sync.get(TL.STORAGE_KEY);
-      return TL.mergeSettings(migrate(got[TL.STORAGE_KEY]));
+      return TL.mergeSettings(got[TL.STORAGE_KEY]);
     } catch (e) {
       console.warn(TL.LOG_PREFIX, 'loadSettings failed, using defaults', e);
       return TL.mergeSettings(null);
@@ -165,7 +137,7 @@
   // Calls cb(settings) whenever the stored settings change.
   TL.onSettingsChanged = function (cb) {
     chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === 'sync' && changes[TL.STORAGE_KEY]) cb(TL.mergeSettings(migrate(changes[TL.STORAGE_KEY].newValue)));
+      if (area === 'sync' && changes[TL.STORAGE_KEY]) cb(TL.mergeSettings(changes[TL.STORAGE_KEY].newValue));
     });
   };
 })();

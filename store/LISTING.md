@@ -27,7 +27,7 @@ TradeEyeShot: a pro chart with drawing tools, a depth view and a pro theme for c
 > • Your drawings, indicators and layout are saved per symbol
 >
 > VIEWS
-> • Standard: an embedded widget chart of the same market
+> • Standard: a simple chart — one interval row, last or mark price, area or candles, change and range in the legend, high / low marks, volume in coin and USDT with its MA20
 > • TradeView: the Pro chart
 > • Depth: a live depth chart of the order book, with running totals on hover
 > • Overview and Data tabs: contract details, funding rates, open interest and long/short ratio
@@ -70,8 +70,8 @@ depth view) over a supported trading page's own chart, and can restyle that page
 | Host permission: market data API | Reads public market data (candles, instruments, tickers, funding) for the chart. No user data is sent. |
 | Content script on the trading site | Reads the trading pair from the page address, lays the extension's chart over the page's chart, and applies the optional theme. It never reads account data and never clicks or trades. |
 
-**Remote code:** No. All JavaScript is bundled in the package. (The Standard view shows a third-party chart
-widget inside an iframe: web content in a frame, not code run by the extension.)
+**Remote code:** No. All JavaScript is bundled in the package, and every chart is drawn by the extension itself (no
+third-party widget or page is loaded).
 
 **Data usage:** collects none of the listed data types. Certify all three statements (not sold or transferred,
 not used for unrelated purposes, not used for creditworthiness).
