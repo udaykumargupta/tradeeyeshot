@@ -30,12 +30,34 @@ export class MarketApiError extends Error {
   }
 }
 
+// The market API's "try again" answers (10016 service error, 10006 too many requests, 10000 server timeout):
+// retried after RETRY_DELAYS_MS; any other error is the request's own and thrown at once.
+const TRANSIENT_CODES = new Set([10000, 10006, 10016]);
+const RETRY_DELAYS_MS = [400, 1200];
+
 /**
  * GET a market API (v5) REST path, trying each REST host in order (starting with the one that last worked).
  * Resolves with the parsed JSON when retCode === 0, otherwise throws.
+ * Temporary refusals (TRANSIENT_CODES) are asked again, up to twice.
  * `opts.signal` (optional) aborts the request without trying further hosts.
  */
 export async function getJson(path, params, opts = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await getJsonOnce(path, params, opts);
+    } catch (e) {
+      if (!(e instanceof MarketApiError) || !TRANSIENT_CODES.has(e.retCode) || attempt >= RETRY_DELAYS_MS.length) throw e;
+      console.info(LOG, `GET ${path}: ${e.message}, retrying`);
+      await new Promise((resolve, reject) => {
+        const t = setTimeout(resolve, RETRY_DELAYS_MS[attempt]);
+        if (opts.signal) opts.signal.addEventListener('abort', () => { clearTimeout(t); reject(abortError()); }, { once: true });
+      });
+    }
+  }
+}
+
+async function getJsonOnce(path, params, opts) {
+  if (opts.signal && opts.signal.aborted) throw abortError();
   const query = new URLSearchParams();
   for (const [k, v] of Object.entries(params || {})) {
     if (v !== undefined && v !== null && v !== '') query.set(k, String(v));
@@ -195,6 +217,7 @@ export async function getInstruments(category, { maxAgeMs = TL.INSTRUMENTS_TTL_M
 const MULTIPLIERS = ['1000', '10000', '100000', '1000000'];
 const PREFIX_MULT = /^(10{3,})([A-Z].*)$/; // 1000PEPE -> [1000, PEPE]
 const SUFFIX_MULT = /^(.*[A-Z])(10{3,})$/; // SHIB1000 -> [SHIB, 1000]
+const MILLION_PREFIX = /^1M([A-Z][A-Z0-9]*)$/; // a site's 1MBABYDOGE (1M = a million) -> [BABYDOGE]
 
 // Splits a market base coin into its contract multiplier and underlying coin.
 function splitMultiplier(base) {
@@ -213,6 +236,11 @@ export function candidateBases(B) {
   if (pre) cores.push(pre[2]);
   const suf = B.match(SUFFIX_MULT);
   if (suf) cores.push(suf[1]);
+  const mil = B.match(MILLION_PREFIX);
+  if (mil) {
+    list.push('1000000' + mil[1]); // the same million, before the coin on its own
+    cores.push(mil[1]);
+  }
   list.push(...cores);
   // Beyond the spec's list: multiplier variants of a stripped core (e.g. site 1000SATS -> market 10000SATS).
   for (const core of cores) list.push(...MULTIPLIERS.map((m) => m + core), core + '1000');

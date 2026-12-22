@@ -1,0 +1,27 @@
+// Unit tests for src/market.js getJson: temporary refusals are asked again, other errors are not. Run: node market-retry.test.mjs
+const EXT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
+globalThis.TL = {};
+await import(`${EXT}/src/defaults.js`);
+const { getJson, MarketApiError } = await import(`${EXT}/src/market.js`);
+const results = [];
+const check = (name, ok, got) => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : '  — ' + JSON.stringify(got)}`); };
+console.info = () => {};
+let answers = [];
+let calls = 0;
+globalThis.fetch = async () => { calls++; const a = answers.shift(); return { ok: true, json: async () => a }; };
+const run = async (list, opts) => { answers = list.slice(); calls = 0; const t0 = Date.now(); try { const r = await getJson('/v5/x', {}, opts); return { r, calls, ms: Date.now() - t0 }; } catch (e) { return { e, calls, ms: Date.now() - t0 }; } };
+const ok = { retCode: 0, result: { v: 1 } };
+let r = await run([{ retCode: 10016, retMsg: 'svc error' }, ok]);
+check('10016 (service error) then OK → OK on the second try', r.r && r.r.result.v === 1 && r.calls === 2 && r.ms >= 350, r);
+r = await run([{ retCode: 10006 }, { retCode: 10006 }, ok]);
+check('10006 (too many requests) twice then OK → OK on the third try', r.r && r.calls === 3, r);
+r = await run([{ retCode: 10016 }, { retCode: 10016 }, { retCode: 10016 }, ok]);
+check('three temporary refusals → the error, after three tries', r.e instanceof MarketApiError && r.e.retCode === 10016 && r.calls === 3, { calls: r.calls, e: String(r.e) });
+r = await run([{ retCode: 10001, retMsg: 'params error' }, ok]);
+check('any other error (10001) → thrown at once, not asked again', r.e instanceof MarketApiError && r.e.retCode === 10001 && r.calls === 1, { calls: r.calls, e: String(r.e) });
+const ctrl = new AbortController();
+setTimeout(() => ctrl.abort(), 100);
+r = await run([{ retCode: 10016 }, ok], { signal: ctrl.signal });
+check('aborted while waiting to retry → AbortError, no second try', r.e && r.e.name === 'AbortError' && r.calls === 1 && r.ms < 350, { calls: r.calls, e: String(r.e), ms: r.ms });
+console.log(`\n${results.filter(Boolean).length}/${results.length} passed`);
+if (results.some((x) => !x)) process.exitCode = 1;

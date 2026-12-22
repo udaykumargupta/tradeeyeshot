@@ -258,7 +258,8 @@ shows).
   (the page title reads *SOL/USDT Futures*), so `SOLINR` maps to the `SOLUSDT` perpetual.
 - **Multiplier contracts**: `1000PEPEINR` maps to `1000PEPEUSDT` and `SHIB1000INR` to `SHIB1000USDT`. If the exact name
   isn't listed, the extension tries the `1000`/`10000`/`100000`/`1000000` prefix, the `1000` suffix and the name without
-  a multiplier, and shows a note such as *"Listed as 1000PEPEUSDT (price per 1000 PEPE)"*. Prices then differ from the
+  a multiplier (a leading `1M` counts as a million: `1MBABYDOGE` maps to `1000000BABYDOGEUSDT`), and shows a note such
+  as *"Listed as 1000PEPEUSDT (price per 1000 PEPE)"*. Prices then differ from the
   site's by that factor.
 - **Spot pages** (e.g. `/pro/btc-inr/…`) show the spot market `BTCUSDT`, so prices are in **USDT**; futures pages show
   the perpetual. If that market doesn't exist, the other one is used and the header says so, e.g. *"No spot market —
@@ -359,6 +360,7 @@ tests/e2e/             live tests in Chrome for Testing: e2e-pro.mjs (the Pro ch
                        TradeView / Depth); sites.mjs holds the addresses they use, cdp.mjs is their CDP helper
                        scenarios.mjs: the interval shared with the site's chart, the site's chart never
                        uncovered while ours loads, spot ⇄ futures, the spot order book tabs
+                       site2.mjs: the second site in a visible window (views, tabs, pair kinds, unlisted pairs)
 ```
 
 There is no build step, nothing to install and no npm.
@@ -368,6 +370,7 @@ There is no build step, nothing to install and no npm.
 ```
 for t in tests/unit/*.test.mjs; do node "$t"; done
 cd tests/e2e && node look.mjs && node look-book.mjs && node views.mjs && node scenarios.mjs && node e2e.mjs && node e2e-pro.mjs
+cd tests/e2e && node site2.mjs   # opens a window (that site turns a headless browser away)
 ```
 
 Load, lag and stress tests (live lag, synthetic bursts far beyond real markets, long histories, the trading
