@@ -16,7 +16,14 @@ the page is exactly as it was, with no reload.
   or touches your account.
 
 Supported sites are listed in `src/sites.js` (and in `manifest.json`, which tells Chrome where to run). Adding a site
-means adding an entry there.
+means adding an entry there: its hosts, how its page addresses name the pair, the element its chart sits in, and two
+switches:
+
+- **Shared interval**: where the site's chart is a frame of the page's own origin, our charts show its interval and an
+  interval picked in ours is set on it (so the Original view, a reload or the extension off show the same candles).
+  Where the site's chart is served from another origin it can't be read, so our charts keep their own saved interval.
+- **Pro theme**: the page and order book theme is written for one site's markup and only applies there; on the other
+  sites the Pro chart covers the site's chart and the rest of the page keeps its own look.
 
 ## Install (unpacked)
 
@@ -264,8 +271,8 @@ shows).
 ## How it works
 
 1. A **content script** (`src/content.js`) runs on the supported sites (`src/sites.js`). It reads the pair from the URL
-   (or the page title) and finds the site's chart (`#chart_container`, or the largest visible chart iframe should that
-   ever be renamed). Once the site has mounted its own chart (so the page's hydration can't delete the overlay again),
+   (or the page title) and finds the site's chart (the element named in `src/sites.js`, or the largest visible chart
+   iframe should that ever be renamed). Once the site has mounted its own chart (so the page's hydration can't delete the overlay again),
    it lays an overlay on top of that chart.
 2. The overlay holds the tabs row and, in the Chart tab, an iframe of the extension's own page **`pro.html`** (pages
    from the extension are used because a site's Content Security Policy can block outside frames and network calls;

@@ -86,13 +86,14 @@ not used for unrelated purposes, not used for creditworthiness).
 
 ## Notes for the reviewer (private to Google)
 
-> No account or login is needed. Open a futures page of the supported site, e.g. the BTC perpetual page, and the
-> TradeEyeShot chart covers the page's chart (tabs Chart / Overview / Data / Feed; views Standard / TradeView /
-> Depth on the right). The popup (toolbar icon) has the settings and a status card. The page theme can be turned
-> off in the popup. The extension only reads public market data and never touches the user's account.
+> No account or login is needed. Open a futures page of either supported site, e.g. the BTC perpetual page, and
+> the TradeEyeShot chart covers the page's chart (tabs Chart / Overview / Data / Feed; views Standard / TradeView /
+> Depth on the right). The popup (toolbar icon) has the settings and a status card. On the first site the page
+> theme also applies and can be turned off in the popup. The extension only reads public market data and never
+> touches the user's account.
 
-Add the exact test page address of the supported site here when you submit (the site in `src/sites.js`); the
-reviewer needs it to see the extension working.
+Add the exact test page addresses of both supported sites here when you submit (the sites in `src/sites.js`: a
+futures page and a spot page of each); the reviewer needs them to see the extension working.
 
 ## Checklist (you do these)
 

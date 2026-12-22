@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "TradeEyeShot",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "TradeEyeShot: a pro chart with drawing tools, a depth view and a pro theme for crypto trading pages.",
   "permissions": [
     "storage",
@@ -31,7 +31,8 @@
     {
       "matches": [
         "https://coinswitch.co/*",
-        "https://*.coinswitch.co/*"
+        "https://*.coinswitch.co/*",
+        "https://coindcx.com/*"
       ],
       "js": [
         "src/defaults.js",
@@ -59,7 +60,8 @@
       ],
       "matches": [
         "https://coinswitch.co/*",
-        "https://*.coinswitch.co/*"
+        "https://*.coinswitch.co/*",
+        "https://coindcx.com/*"
       ]
     }
   ]

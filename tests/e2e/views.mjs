@@ -93,7 +93,8 @@ try {
   check('Standard: volume legend Volume(BTC), Volume(USDT), MA20', /^Volume\(BTC\) [\d,.]+ Volume\(USDT\) [\d,.]+ MA20 [\d,.]+/.test(sv.vol), sv.vol);
   check('Standard: high / low marks of the visible bars, the last-price line, a line through the closes under the candles', sv.high && sv.low && sv.last && sv.type === 'candle_solid' && sv.close && sv.close.visible && sv.close.z < 0, sv);
   const proIv = await page.eval(`(() => { const f = document.querySelector('[data-tl-chart]'); return f ? new URL(f.src).searchParams.get('iv') : null; })()`);
-  check('Standard: opens at the Pro chart\'s interval', sv.iv === (await page.iso(`TL.loadSettings().then((s) => s.tvInterval)`)) || sv.iv === proIv, { std: sv.iv, proIv });
+  const proNowIv = await (await frameSession('pro.html')).eval('__tlKline.view().interval');
+  check('Standard: opens at the Pro chart\'s interval', sv.iv === proNowIv, { std: sv.iv, pro: proNowIv, proAddress: proIv });
   // an interval picked here: the site's chart and the Pro chart follow, and it is saved
   const pick = sv.iv === '60' ? '240' : '60';
   await sd.eval(`document.querySelector('#intervals .iv[data-code="${pick}"]').click()`);

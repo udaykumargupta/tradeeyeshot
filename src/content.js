@@ -69,6 +69,12 @@
     return r;
   }
 
+  // The id of the element the site's chart widget mounts in (src/sites.js).
+  function chartContainerId() {
+    const site = TL.siteFor(location.hostname);
+    return (site && site.chartContainer) || 'chart_container';
+  }
+
   // A chart iframe of the site's own chart widget, recognised by the site's pattern (src/sites.js).
   function isChartIframe(el) {
     const site = TL.siteFor(location.hostname);
@@ -103,7 +109,7 @@
   // A container that exists but is hidden or not mounted yet means "wait", never a fallback search.
   // early: the box counts before the site's chart is in it (only for the cover, which loads nothing).
   function findChartHost({ early = false } = {}) {
-    const el = document.getElementById('chart_container');
+    const el = document.getElementById(chartContainerId());
     if (!el || isOwnNode(el)) return findFallbackHost();
     const r = visibleRect(el);
     return r && (early || siteChartMounted(el)) ? sameBoxParent(el, r) || el : null;
@@ -153,7 +159,7 @@
 
   // The site's chart frame's document (same origin), or null.
   function siteChartDoc() {
-    const box = document.getElementById('chart_container');
+    const box = document.getElementById(chartContainerId());
     const frames = box ? box.querySelectorAll('iframe') : document.querySelectorAll('iframe');
     for (const f of frames) {
       if (isOwnNode(f) || !isChartIframe(f)) continue;
@@ -1225,7 +1231,8 @@
   const SITE_IV_WAIT_MS = 2500;
   function loadChart(bv, waited = 0) {
     bv.phase = 'loading';
-    if (!readSiteInterval() && waited < SITE_IV_WAIT_MS) {
+    const site = TL.siteFor(location.hostname);
+    if (site && site.sharedInterval && !readSiteInterval() && waited < SITE_IV_WAIT_MS) {
       bv.timer = setTimeout(guard(() => {
         if (state.bv === bv && bv.phase === 'loading' && !bv.chart) loadChart(bv, waited + 100);
       }), 100);

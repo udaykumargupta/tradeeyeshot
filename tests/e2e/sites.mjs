@@ -10,6 +10,10 @@ export const SITE = 'https://coinswitch.co'; // site1 in src/sites.js
 export const sitePage = (path) => SITE + path;
 export const futuresPage = (symbol) => `${SITE}/pro/futures-perpetual/${symbol}`;
 
+export const SITE2 = 'https://coindcx.com'; // site2 in src/sites.js
+export const site2Futures = (base) => `${SITE2}/futures/B-${base}_USDT`;
+export const site2Spot = (pair) => `${SITE2}/trade/${pair}`;
+
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // Matches a request to the market data API (REST) or stream.
 export const REST_URL_RE = new RegExp(`^(${REST_HOSTS.map(esc).join('|')})/`);
